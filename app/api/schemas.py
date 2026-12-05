@@ -51,6 +51,10 @@ class LeadUpdateRequest(BaseModel):
     notes: str | None = None
 
 
+class SendWhatsAppRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
 class OrderUpdateRequest(BaseModel):
     status: CRM_STATUS | None = None
     priority: PRIORITY_LEVEL | None = None

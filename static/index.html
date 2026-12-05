@@ -1083,7 +1083,7 @@
       <div class="panel">
         <div class="section-head">
           <h2>Последние касания</h2>
-          <span class="muted">Автотрекинг смен статуса</span>
+          <button type="button" class="btn-ghost" id="syncWaRepliesBtn" style="min-block-size:32px; padding:4px 10px; font-size:0.8rem;">Проверить ответы WA</button>
         </div>
         <div class="activity-list" id="activityList"></div>
       </div>
@@ -1372,7 +1372,18 @@
     <section id="tabSettings" class="section-stack hidden" aria-label="Настройки">
       <div class="panel">
         <div class="section-head">
-          <h2>Проверка WhatsApp (Green-API)</h2>
+          <h2>WhatsApp Web (локально, без лимитов)</h2>
+          <span class="pill" id="waWebBadge">Не подключено</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <span class="muted">Откроет окно браузера — один раз отсканируешь QR-код в телефоне, и дальше всё работает бесплатно без квот.</span>
+          <button type="button" class="btn-green" id="waWebLoginBtn">Подключить по QR-коду</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>WhatsApp через Green-API (резерв)</h2>
           <span class="pill" id="waCredsBadge">Не настроено</span>
         </div>
         <form class="form-grid" id="waSettingsForm">
@@ -1479,8 +1490,9 @@
         </div>
         <textarea id="messagePreview"></textarea>
         <div class="row-btns">
+          <button type="button" class="btn-green" id="sendWaDirectBtn">Отправить в WA</button>
           <button type="button" class="btn-primary" id="copyMsgBtn">Скопировать</button>
-          <button type="button" class="btn-green" id="markContactedBtn">Написал</button>
+          <button type="button" class="btn-ghost" id="markContactedBtn">Написал</button>
           <button type="button" class="btn-ghost" id="analyzeCompanyBtn">Анализ и скоринг</button>
           <button type="button" class="btn-ghost" id="analyzeCompanyAiBtn">AI-анализ</button>
         </div>
@@ -1662,10 +1674,14 @@
 
     function buildMessage(lead, kind) {
       const name = (lead.name || "вас").replace(/\*/g, "").trim();
+      const domainLow = String(lead.domain || lead.website || "").toLowerCase();
+      const microGap = (domainLow.includes("dikidi") || domainLow.includes("yclients"))
+        ? `сейчас вместо полноценного сайта стоит ссылка на сервис записи (${lead.domain || "Dikidi"}) — для постоянников норм, но для поиска и новых заявок он не совсем подходит`
+        : `сейчас вместо полноценного сайта стоит мини-страница (${lead.domain || "Taplink"}) — для соцсетей норм, но для поиска и заявок не совсем подходит`;
       const siteGap = lead.has_website === "clients.site"
         ? "вместо нормального сайта стоит стандартная заглушка Яндекса"
         : lead.has_website === "micro_site"
-          ? `сейчас вместо полноценного сайта стоит мини-страница (${lead.domain || "Taplink"}) — для соцсетей норм, но для поиска и заявок не совсем подходит`
+          ? microGap
           : lead.has_website === "no"
             ? "своего сайта в профиле пока нет"
             : "есть точки роста по сайту и заявкам";
@@ -2372,6 +2388,32 @@
       await navigator.clipboard.writeText(document.getElementById("messagePreview").value);
       showToast("Скопировано");
     });
+    document.getElementById("sendWaDirectBtn").addEventListener("click", async () => {
+      const lead = state.modalList[state.modalIndex];
+      const msg = document.getElementById("messagePreview").value.trim();
+      if (!lead || !msg) return;
+      const btn = document.getElementById("sendWaDirectBtn");
+      btn.disabled = true;
+      btn.textContent = "Отправляю...";
+      try {
+        await apiJson(`/api/leads/${lead.id}/send-whatsapp`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg }),
+        });
+        lead.lead_status = "contacted";
+        lead.wa_status = "yes";
+        openLeadModal(state.modalIndex);
+        loadCompanies();
+        loadStats();
+        showToast("Отправлено в WhatsApp ✓");
+      } catch (err) {
+        showToast(err.message || "Ошибка отправки в WA", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Отправить в WA";
+      }
+    });
     document.getElementById("markContactedBtn").addEventListener("click", () => {
       const lead = state.modalList[state.modalIndex];
       if (lead) setLeadStatus(lead, "contacted");
@@ -2463,6 +2505,17 @@
     async function loadWaSettings() {
       try {
         const data = await apiJson("/api/settings/whatsapp");
+        const webBadge = document.getElementById("waWebBadge");
+        if (data.wa_mode === "web" && data.web_ready) {
+          webBadge.textContent = "Активно (WhatsApp Web)";
+          webBadge.classList.add("wa-yes");
+        } else if (data.web_ready) {
+          webBadge.textContent = "Профиль сохранён";
+          webBadge.classList.remove("wa-yes");
+        } else {
+          webBadge.textContent = "Не подключено";
+          webBadge.classList.remove("wa-yes");
+        }
         document.getElementById("greenUrlInput").value = data.green_api_url || "https://api.green-api.com";
         document.getElementById("greenIdInput").value = data.green_id_instance || "";
         const badge = document.getElementById("waCredsBadge");
@@ -2470,6 +2523,22 @@
         badge.classList.toggle("wa-yes", Boolean(data.green_id_instance && data.has_token));
       } catch { /* silent */ }
     }
+
+    document.getElementById("waWebLoginBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("waWebLoginBtn");
+      btn.disabled = true;
+      btn.textContent = "Жду сканирования QR...";
+      try {
+        await apiJson("/api/whatsapp/web-login", { method: "POST" });
+        await loadWaSettings();
+        showToast("WhatsApp Web подключён ✓");
+      } catch (err) {
+        showToast(err.message || "Не удалось подключить WhatsApp Web", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Подключить по QR-коду";
+      }
+    });
 
     document.getElementById("waSettingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2487,7 +2556,35 @@
       showToast("Настройки Green-API сохранены");
     });
 
+    async function syncWaReplies(silent = false) {
+      try {
+        const res = await apiJson("/api/whatsapp/sync-replies", { method: "POST" });
+        if (!res.configured) {
+          if (!silent) showToast("Сначала настрой Green-API в Настройках", true);
+          return;
+        }
+        const repliesCount = (res.updated && res.updated.length) || 0;
+        const readCount = (res.read_updated && res.read_updated.length) || 0;
+        if (repliesCount || readCount) {
+          loadStats();
+          if (state.tab === "companies") loadCompanies();
+          const parts = [];
+          if (repliesCount) parts.push(`ответов: ${repliesCount}`);
+          if (readCount) parts.push(`прочитали: ${readCount}`);
+          showToast(`WA: ${parts.join(", ")}`);
+        } else if (!silent) {
+          showToast("Новых ответов и прочтений пока нет");
+        }
+      } catch (err) {
+        if (!silent) showToast(err.message || "Ошибка проверки WA", true);
+      }
+    }
+
+    document.getElementById("syncWaRepliesBtn").addEventListener("click", () => syncWaReplies(false));
+
     loadStats();
+    syncWaReplies(true);
+    setInterval(() => syncWaReplies(true), 60000);
   </script>
 </body>
 </html>

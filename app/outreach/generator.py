@@ -60,10 +60,16 @@ def generate_outreach_message(
 
     name = (company.name or "вас").replace("*", "").strip()
     service_code = service.code if service else "web_development"
+    domain_low = (company.domain or company.website or "").lower()
+    if "dikidi" in domain_low or "yclients" in domain_low:
+        micro_gap = f"сейчас вместо полноценного сайта стоит ссылка на сервис записи ({company.domain or 'Dikidi'}) — для постоянных клиентов норм, но для поиска и новых заявок он не совсем подходит"
+    else:
+        micro_gap = f"сейчас вместо полноценного сайта стоит мини-страница ({company.domain or 'Taplink'}) — для соцсетей норм, но для поиска и заявок он не совсем подходит"
+
     site_gap = (
         "вместо нормального сайта стоит стандартная заглушка Яндекса"
         if company.has_website == "clients.site"
-        else "сейчас вместо полноценного сайта стоит мини-страница/Taplink — для соцсетей норм, но для поиска и заявок он не совсем подходит"
+        else micro_gap
         if company.has_website == "micro_site"
         else "своего сайта в профиле пока нет"
         if company.has_website == "no"

@@ -84,6 +84,8 @@ def init_db(db_path: Path = DB_PATH) -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(leads)").fetchall()}
         if "wa_status" not in cols:
             conn.execute("ALTER TABLE leads ADD COLUMN wa_status TEXT NOT NULL DEFAULT ''")
+        if "last_reply" not in cols:
+            conn.execute("ALTER TABLE leads ADD COLUMN last_reply TEXT NOT NULL DEFAULT ''")
         deduplicate_existing_leads(conn)
 
 
@@ -491,6 +493,43 @@ def update_lead_wa_status(lead_id: int, wa_status: str, db_path: Path = DB_PATH)
             (wa_status, lead_id),
         )
         return cur.rowcount > 0
+
+
+def sync_incoming_wa_replies(
+    incoming_by_phone: dict[str, str],
+    db_path: Path = DB_PATH,
+) -> list[dict[str, Any]]:
+    """Match incoming WhatsApp messages by normalized phone and promote contacted/waiting leads."""
+    if not incoming_by_phone:
+        return []
+    updated_leads: list[dict[str, Any]] = []
+    with get_conn(db_path) as conn:
+        rows = conn.execute("SELECT id, name, phone, lead_status, last_reply FROM leads").fetchall()
+        for row in rows:
+            phone_n = _norm_phone(row["phone"] or "")
+            if not phone_n or phone_n not in incoming_by_phone:
+                continue
+            reply_text = incoming_by_phone[phone_n]
+            old_status = row["lead_status"]
+            new_status = "interested" if old_status in ("contacted", "waiting") else old_status
+            if reply_text == (row["last_reply"] or "") and new_status == old_status:
+                continue
+
+            conn.execute(
+                """
+                UPDATE leads
+                SET lead_status = ?, last_reply = ?, wa_status = 'yes', updated_at = datetime('now', 'localtime')
+                WHERE id = ?
+                """,
+                (new_status, reply_text, row["id"]),
+            )
+            if new_status != old_status:
+                conn.execute(
+                    "INSERT INTO activity_log (lead_id, old_status, new_status) VALUES (?, ?, ?)",
+                    (row["id"], old_status, new_status),
+                )
+            updated_leads.append({"id": row["id"], "name": row["name"], "new_status": new_status})
+    return updated_leads
 
 
 def get_settings(keys: list[str], db_path: Path = DB_PATH) -> dict[str, str]:

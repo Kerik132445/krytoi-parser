@@ -119,6 +119,8 @@ MICRO_SITE_DOMAINS = (
     "bitrix24.site",
     "dikidi.net",
     "dikidi.ru",
+    "dikidi.online",
+    "dikidi.app",
     "yclients.com",
     "tb.ru",
     "business.site",

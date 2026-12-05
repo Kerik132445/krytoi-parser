@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
+from app.enrichment.vk import enrich_company_from_vk
 from app.enrichment.website import enrich_company_website
 from app.models.entities import AnalysisResult, Company, Order
 
@@ -59,6 +60,9 @@ def enrich_company(db: Session, company: Company, *, force: bool = False) -> tup
     new_hash = compute_company_hash(company)
     if not force and company.data_hash == new_hash and company.last_checked_at is not None:
         return None, False
+
+    if not company.website and company.vk:
+        enrich_company_from_vk(db, company)
 
     analysis: AnalysisResult | None = None
     if company.website:

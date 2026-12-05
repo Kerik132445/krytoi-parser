@@ -1,4 +1,5 @@
 import json
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -54,6 +55,12 @@ def save_scoring_weights(db: Session, weights: dict[str, Any]) -> dict[str, dict
     return merged
 
 
+def _parse_reviews_count(reviews_raw: str) -> int:
+    cleaned = re.sub(r"(?<=\d)\s+(?=\d)", "", str(reviews_raw or ""))
+    m = re.search(r"\d+", cleaned)
+    return int(m.group(0)) if m else 0
+
+
 def _tier(total: int) -> str:
     if total >= 70:
         return "hot"
@@ -100,18 +107,37 @@ def score_company(db: Session, company: Company) -> Score:
     evs = db.scalars(select(Evidence).where(Evidence.company_id == company.id)).all()
     breakdown["evidence_strength"] = min(w["evidence_strength"], len(evs) * 5)
 
-    act_pts = 0
+    max_act = w["business_activity"]
+    rating_share = int(round(max_act * 0.4))
+    reviews_share = max_act - rating_share
+
+    rating_pts = 0
     try:
         r = float(str(company.rating or "0").replace(",", "."))
         if r >= 4.4:
-            act_pts = w["business_activity"]
+            rating_pts = rating_share
         elif r >= 3.8:
-            act_pts = int(w["business_activity"] * 0.7)
+            rating_pts = int(round(rating_share * 0.7))
         elif r > 0:
-            act_pts = int(w["business_activity"] * 0.4)
+            rating_pts = int(round(rating_share * 0.4))
     except ValueError:
         pass
-    breakdown["business_activity"] = act_pts
+
+    reviews_cnt = _parse_reviews_count(company.reviews)
+    if reviews_cnt >= 100:
+        reviews_pts = reviews_share
+    elif reviews_cnt >= 30:
+        reviews_pts = int(round(reviews_share * 0.75))
+    elif reviews_cnt >= 10:
+        reviews_pts = int(round(reviews_share * 0.5))
+    elif reviews_cnt >= 1:
+        reviews_pts = max(1, int(round(reviews_share * 0.2)))
+    else:
+        reviews_pts = 0
+
+    breakdown["business_activity"] = min(max_act, rating_pts + reviews_pts)
+    if breakdown["business_activity"] > 0:
+        reasons.append(f"активность (+{breakdown['business_activity']}, {reviews_cnt} отз.)")
 
     breakdown["opportunities_bonus"] = min(w["opportunities_bonus"], len(opps) * 5)
     if opps:

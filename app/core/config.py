@@ -5,6 +5,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DB_PATH = Path(os.getenv("LEADS_DB_PATH", str(BASE_DIR / "leads.db"))).resolve()
 STATIC_DIR = BASE_DIR / "static"
 PROFILE_DIR = str(BASE_DIR / ".chrome_profile")
+WA_PROFILE_DIR = str(BASE_DIR / ".wa_profile")
 LOG_DIR = BASE_DIR / "logs"
 
 DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"

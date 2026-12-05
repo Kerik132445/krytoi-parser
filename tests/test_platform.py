@@ -25,6 +25,7 @@ from app.deduplication.service import (
     upsert_order_with_source,
 )
 from app.enrichment.service import enrich_company, enrich_order
+from app.enrichment.vk import inspect_vk_group_html
 from app.enrichment.website import inspect_website_html
 from app.models.entities import DuplicateCandidate, Service, Setting, Source
 from app.outreach.generator import generate_outreach_message, prepare_outreach_package
@@ -342,6 +343,8 @@ def test_source_unavailable_handling(monkeypatch):
 
 def test_micro_site_classification_and_outreach(db_session):
     assert classify_website_status("https://taplink.cc/bloom_nailstudio") == "micro_site"
+    assert classify_website_status("https://dikidi.net/123456") == "micro_site"
+    assert classify_website_status("https://dikidi.ru/ru/profile/test") == "micro_site"
     assert classify_website_status("https://bloom.clients.site") == "clients.site"
     assert classify_website_status("https://bloom-salon.ru") == "yes"
     assert classify_website_status("") == "no"
@@ -359,4 +362,86 @@ def test_micro_site_classification_and_outreach(db_session):
     opps = analyze_company(db_session, comp)
     assert any("мини-страницы" in o.title for o in opps)
     msg = generate_outreach_message(company=comp, opportunity=opps[0])
-    assert "Taplink" in msg
+    assert "taplink.cc" in msg.lower()
+
+    comp_dikidi, _, _ = upsert_company_with_source(
+        db_session,
+        {
+            "name": "Студия Маникюра",
+            "city": "Москва",
+            "website": "https://dikidi.net/98765",
+            "primary_url": "https://yandex.ru/maps/org/dikidi_test/888/",
+        },
+    )
+    assert comp_dikidi.has_website == "micro_site"
+    msg_dikidi = generate_outreach_message(company=comp_dikidi)
+    assert "dikidi.net" in msg_dikidi.lower()
+
+
+def test_vk_group_website_extraction(db_session, monkeypatch):
+    vk_html = """
+    <html><head>
+      <meta property="og:description" content="Салон красоты Bloom. Онлайн-запись и прайс!" />
+    </head><body>
+      <a href="/away.php?to=https%3A%2F%2Ftaplink.cc%2Fbloom_nailstudio&h=abc">Сайт</a>
+      <a href="https://vk.com/bloom_nail">Группа</a>
+    </body></html>
+    """
+    parsed = inspect_vk_group_html(vk_html)
+    assert parsed["blocked_by_auth"] is False
+    assert parsed["websites"] == ["https://taplink.cc/bloom_nailstudio"]
+
+    class _FakeVkResp:
+        status_code = 200
+        text = vk_html
+
+    monkeypatch.setattr("app.enrichment.vk.request_with_retry", lambda *a, **kw: _FakeVkResp())
+    monkeypatch.setattr(
+        "app.enrichment.website.request_with_retry",
+        lambda *a, **kw: type("R", (), {"status_code": 200, "url": "https://taplink.cc/bloom_nailstudio", "text": "<html><title>Bloom</title></html>"})(),
+    )
+
+    comp, _, _ = upsert_company_with_source(
+        db_session,
+        {
+            "name": "Bloom",
+            "city": "Москва",
+            "vk": "https://vk.com/bloom_nail",
+            "has_website": "no",
+            "primary_url": "https://yandex.ru/maps/org/bloom_vk/999/",
+        },
+    )
+    analysis, changed = enrich_company(db_session, comp)
+    assert changed is True
+    assert comp.website == "https://taplink.cc/bloom_nailstudio"
+    assert comp.has_website == "micro_site"
+    assert analysis is not None
+
+
+def test_reviews_count_affects_company_score(db_session):
+    low_rev, _, _ = upsert_company_with_source(
+        db_session,
+        {
+            "name": "Точка Мало Отзывов",
+            "city": "Москва",
+            "rating": "4.9",
+            "reviews": "2 отзыва",
+            "has_website": "no",
+            "primary_url": "https://yandex.ru/maps/org/low/1001/",
+        },
+    )
+    high_rev, _, _ = upsert_company_with_source(
+        db_session,
+        {
+            "name": "Точка Много Отзывов",
+            "city": "Москва",
+            "rating": "4.9",
+            "reviews": "145 оценок",
+            "has_website": "no",
+            "primary_url": "https://yandex.ru/maps/org/high/1002/",
+        },
+    )
+    sc_low = score_company(db_session, low_rev)
+    sc_high = score_company(db_session, high_rev)
+    assert sc_high.total_score > sc_low.total_score
+    assert "145 отз." in sc_high.explanation
