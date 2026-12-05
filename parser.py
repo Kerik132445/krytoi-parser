@@ -9,6 +9,8 @@ from urllib.parse import quote
 
 from scrapling.fetchers import StealthySession
 
+from app.deduplication.normalizer import classify_website_status
+
 
 ORG_URL_RE = re.compile(r"^https?://yandex\.[a-z.]+/maps/org/[^/]+/\d+/?$")
 
@@ -223,12 +225,7 @@ def parse_org_card(
         if not any(s in w.lower() for s in ("t.me/", "telegram.me/", "vk.com/", "vk.ru/", "wa.me/", "whatsapp.com/"))
     ]
 
-    if not real_websites:
-        site_status = "no"
-    elif all("clients.site" in w.lower() for w in real_websites):
-        site_status = "clients.site"
-    else:
-        site_status = "yes"
+    site_status = classify_website_status(real_websites)
 
     return {
         "name": name,
@@ -309,7 +306,7 @@ def run_scrape(
                     on_card_parsed(idx, None, False)
                 continue
 
-            is_target = card["has_website"] in ("no", "clients.site")
+            is_target = card["has_website"] in ("no", "clients.site", "micro_site")
             kept = include_all or is_target
             if kept:
                 results.append(card)
@@ -317,6 +314,8 @@ def run_scrape(
                     status = "БЕЗ САЙТА"
                 elif card["has_website"] == "clients.site":
                     status = f"ЗАГЛУШКА ЯНДЕКСА ({card['website']})"
+                elif card["has_website"] == "micro_site":
+                    status = f"МИНИ-САЙТ / TAPLINK ({card['website']})"
                 else:
                     status = f"сайт: {card['website']}"
                 print(f"    -> {card['name'] or 'Без названия'} | {status} | тел: {card['phone'] or '-'}")

@@ -945,6 +945,68 @@
         transition-duration: 0.01ms !important;
       }
     }
+    .nav-scroll {
+      overflow-x: auto;
+      justify-content: flex-start;
+      scrollbar-width: none;
+    }
+    .nav-scroll::-webkit-scrollbar { display: none; }
+    .nav-btn { flex: 0 0 auto; white-space: nowrap; min-inline-size: 92px; }
+    @media (min-width: 820px) {
+      .nav-scroll { justify-content: center; }
+    }
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 4px;
+    }
+    .mode-btn {
+      min-block-size: 34px;
+      padding: 5px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .tier-hot { background: var(--red-tint); border-color: rgba(239,68,68,0.35); color: var(--red-text); }
+    .tier-warm { background: var(--amber-tint); border-color: rgba(245,158,11,0.35); color: var(--amber-text); }
+    .tier-cold { background: var(--surface-2); color: var(--muted); }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: grid;
+      gap: 4px;
+    }
+    .kpi-card strong { font-size: 1.35rem; }
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      flex-wrap: wrap;
+    }
+    .evidence-list { display: flex; flex-wrap: wrap; gap: 6px; }
   </style>
 </head>
 
@@ -958,7 +1020,7 @@
             <circle cx="12" cy="10" r="3" />
           </svg>
         </div>
-        <h1>Yandex Leads CRM</h1>
+        <h1>LeadGen CRM</h1>
         <span class="pill num" id="totalBadge">0 в базе</span>
       </div>
       <a class="btn-ghost" id="exportBtn" href="/api/leads/export">
@@ -972,7 +1034,7 @@
     </header>
 
     <!-- TAB 1: DASHBOARD -->
-    <section id="tabToday" class="section-stack" aria-label="Сводка за сегодня">
+    <section id="tabDashboard" class="section-stack" aria-label="Dashboard">
       <div class="panel goal-card">
         <div class="goal-top">
           <div>
@@ -990,13 +1052,30 @@
         <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="goalProgressWrap">
           <div class="progress-fill" id="goalBar"></div>
         </div>
-        <div class="muted" id="goalHint">Выбери первого лида и отправь сообщение.</div>
+        <div class="muted" id="goalHint">Выбери лида и отправь первое сообщение.</div>
+      </div>
+
+      <div class="kpi-row" id="summaryKpis"></div>
+
+      <div class="panel" id="notificationsPanel">
+        <div class="section-head">
+          <h2>Уведомления о перспективных возможностях</h2>
+          <button type="button" class="btn-ghost" id="markNotifsReadBtn">Отметить прочитанными</button>
+        </div>
+        <div id="notificationsList" class="section-stack" style="gap:8px;"></div>
       </div>
 
       <div class="panel">
         <div class="section-head">
-          <h2>Воронка за 7 дней и всего в базе</h2>
-          <span class="muted">Клик по этапу откроет список</span>
+          <h2>Аналитика по источникам и IT-услугам</h2>
+        </div>
+        <div class="kpi-row" id="analyticsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>Воронка за 7 дней и всего компаний</h2>
+          <span class="muted">Клик по этапу откроет компании</span>
         </div>
         <div class="stat-grid" id="statGrid"></div>
       </div>
@@ -1008,41 +1087,40 @@
         </div>
         <div class="activity-list" id="activityList"></div>
       </div>
-
-      <details class="panel" id="waSettingsPanel">
-        <summary>
-          <span>Проверка WhatsApp (Green-API)</span>
-          <span class="pill" id="waCredsBadge">Не настроено</span>
-        </summary>
-        <form class="form-grid" id="waSettingsForm" style="margin-top:12px;">
-          <label class="field">
-            API URL (из кабинета Green-API)
-            <input type="url" id="greenUrlInput" placeholder="https://api.green-api.com" value="https://api.green-api.com" />
-          </label>
-          <label class="field">
-            idInstance
-            <input type="text" id="greenIdInput" placeholder="1101..." />
-          </label>
-          <label class="field">
-            apiTokenInstance
-            <input type="password" id="greenTokenInput" placeholder="Токен инстанса" />
-          </label>
-          <button type="submit" class="btn-primary">Сохранить</button>
-        </form>
-      </details>
     </section>
 
-    <!-- TAB 2: PARSER -->
-    <section id="tabParser" class="section-stack hidden" aria-label="Парсер Яндекс.Карт">
-      <div class="panel">
-        <form class="form-grid" id="scrapeForm">
+    <!-- TAB 2: SEARCH (BUSINESS + OPPORTUNITY) -->
+    <section id="tabSearch" class="section-stack hidden" aria-label="Поиск">
+      <div class="panel" style="display:grid; gap:12px;">
+        <div class="section-head" style="margin-bottom:0;">
+          <h2>Поиск лидов и заказов</h2>
+          <div class="mode-switch">
+            <button type="button" class="mode-btn active" data-search-mode="business">Компании</button>
+            <button type="button" class="mode-btn" data-search-mode="opportunity">Заказы</button>
+          </div>
+        </div>
+
+        <form class="form-grid" id="businessSearchForm">
           <label class="field">
-            Город
-            <input type="text" id="cityInput" value="Ковров" required />
+            Источник
+            <select id="bizSourceInput">
+              <option value="yandex_maps">Яндекс.Карты</option>
+            </select>
+          </label>
+          <label class="field">
+            Город / Регион
+            <input type="text" id="cityInput" value="Москва" required />
           </label>
           <label class="field">
             Ниша / Запрос
-            <input type="text" id="queryInput" value="кофейня" required />
+            <input type="text" id="queryInput" value="стоматология" required />
+          </label>
+          <label class="field">
+            Фильтр сайта
+            <select id="bizSiteFilter">
+              <option value="all">Без сайта + clients.site (целевые)</option>
+              <option value="has_site">Все (включая с сайтом)</option>
+            </select>
           </label>
           <label class="field">
             Лимит
@@ -1050,57 +1128,107 @@
           </label>
           <label class="checkbox-row">
             <input type="checkbox" id="headlessInput" checked />
-            Без окна (headless)
+            Headless
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="requireContactsInput" />
+            Только с контактами
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="enrichWebsiteInput" />
+            Анализ сайтов
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="useAiInput" />
+            AI-анализ (Ур. 2)
           </label>
           <label class="checkbox-row">
             <input type="checkbox" id="checkWaInput" checked />
             Проверять WA
           </label>
-          <button type="submit" class="btn-primary" id="startBtn">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="6 3 20 12 6 21 6 3" />
-            </svg>
-            Запустить парсер
-          </button>
+          <button type="submit" class="btn-primary" id="startBtn">Запустить поиск компаний</button>
         </form>
+
         <div class="presets-row" id="nichePresets">
-          <span class="muted">Быстрая ниша:</span>
-          <button type="button" class="preset-chip" data-query="кофейня">Кофейня</button>
-          <button type="button" class="preset-chip" data-query="шиномонтаж">Шиномонтаж</button>
-          <button type="button" class="preset-chip" data-query="барбершоп">Барбершоп</button>
+          <span class="muted">Ниши:</span>
           <button type="button" class="preset-chip" data-query="стоматология">Стоматология</button>
+          <button type="button" class="preset-chip" data-query="медицинский центр">Медцентр</button>
           <button type="button" class="preset-chip" data-query="автосервис">Автосервис</button>
+          <button type="button" class="preset-chip" data-query="салон красоты">Салон красоты</button>
+          <button type="button" class="preset-chip" data-query="кофейня">Кофейня</button>
+          <button type="button" class="preset-chip" data-query="логистика">Логистика</button>
         </div>
+
+        <form class="form-grid hidden" id="orderSearchForm">
+          <label class="field">
+            Источник заказов
+            <select id="orderSourceInput">
+              <option value="habr_freelance">Хабр Фриланс</option>
+              <option value="fl_ru">FL.ru (RSS)</option>
+              <option value="rss_custom">Свой RSS / Atom</option>
+            </select>
+          </label>
+          <label class="field">
+            Категория IT
+            <select id="orderCategoryInput">
+              <option value="">Автоопределение</option>
+              <option value="web_development">Web Development</option>
+              <option value="backend_development">Backend Development</option>
+              <option value="telegram_bots">Telegram Bots</option>
+              <option value="automation">Automation</option>
+              <option value="ai_development">AI Development</option>
+              <option value="crm_integration">CRM Integration</option>
+              <option value="data_processing">Data Processing</option>
+              <option value="tech_support">Technical Support</option>
+            </select>
+          </label>
+          <label class="field">
+            Ключевые слова
+            <input type="text" id="orderQueryInput" placeholder="например: telegram бот, fastapi, парсер" />
+          </label>
+          <label class="field hidden" id="customFeedWrap">
+            URL RSS-ленты
+            <input type="url" id="orderFeedUrlInput" placeholder="https://..." />
+          </label>
+          <label class="field">
+            Лимит
+            <input class="num" type="number" id="orderLimitInput" min="1" max="100" value="25" />
+          </label>
+          <button type="submit" class="btn-primary" id="startOrderBtn">Найти заказы</button>
+        </form>
       </div>
 
       <div class="panel job-banner" id="jobBanner" aria-live="polite">
         <div class="job-head">
-          <strong id="jobStatusText">Парсинг...</strong>
+          <strong id="jobStatusText">Выполнение...</strong>
           <span class="muted num" id="jobMetaText"></span>
         </div>
         <div class="progress-track">
           <div class="progress-fill" id="jobProgressBar"></div>
         </div>
+        <div id="jobRetryWrap" class="hidden">
+          <button type="button" class="btn-ghost" id="retryJobBtn">Повторить задачу</button>
+        </div>
       </div>
 
-      <div class="panel toolbar">
-        <input type="search" id="parserSearch" placeholder="Поиск по названию, городу, телефону..." aria-label="Поиск в парсере" />
-        <select id="parserSiteFilter" aria-label="Фильтр по наличию сайта">
-          <option value="targets">Без сайта + clients.site</option>
-          <option value="no">Только без сайта</option>
-          <option value="clients.site">Только clients.site</option>
-          <option value="all">Все карточки</option>
-        </select>
+      <div class="panel">
+        <div class="section-head">
+          <h2>История поисковых задач</h2>
+          <span class="muted">Защита от дублирующих запусков активна</span>
+        </div>
+        <div id="jobsHistoryList" class="section-stack" style="gap:8px;"></div>
       </div>
-
-      <div class="cards-grid" id="parserCards"></div>
     </section>
 
-    <!-- TAB 3: CRM BASE -->
-    <section id="tabBase" class="section-stack hidden" aria-label="База лидов">
+    <!-- TAB 3: OPPORTUNITIES -->
+    <section id="tabOpportunities" class="section-stack hidden" aria-label="Возможности">
       <div class="panel toolbar">
-        <input type="search" id="baseSearch" placeholder="Поиск в базе..." aria-label="Поиск в базе" />
-        <select id="baseStatusFilter" aria-label="Фильтр по статусу">
+        <select id="oppKindFilter">
+          <option value="all">Все типы возможностей</option>
+          <option value="business_need">Потребность бизнеса</option>
+          <option value="published_order">Опубликованный заказ</option>
+        </select>
+        <select id="oppStatusFilter">
           <option value="all">Все статусы</option>
           <option value="new">Новый</option>
           <option value="contacted">Написал</option>
@@ -1109,39 +1237,213 @@
           <option value="client">Клиент</option>
           <option value="rejected">Отказ</option>
         </select>
+        <select id="oppServiceFilter">
+          <option value="all">Все услуги</option>
+        </select>
+      </div>
+      <div class="cards-grid" id="opportunitiesGrid"></div>
+    </section>
+
+    <!-- TAB 4: COMPANIES -->
+    <section id="tabCompanies" class="section-stack hidden" aria-label="Компании">
+      <div class="panel toolbar">
+        <input type="search" id="baseSearch" placeholder="Поиск по названию, городу, домену, телефону..." />
+        <select id="companySiteFilter">
+          <option value="all">Все сайты</option>
+          <option value="targets">Без сайта + заглушки / Taplink</option>
+          <option value="no">Только без сайта</option>
+          <option value="clients.site">Только clients.site</option>
+          <option value="micro_site">Только Taplink / мини-сайт</option>
+          <option value="yes">Полноценный сайт</option>
+        </select>
+        <select id="baseStatusFilter">
+          <option value="all">Все статусы</option>
+          <option value="new">Новый</option>
+          <option value="needs_review">Требует проверки</option>
+          <option value="qualified">Подходит</option>
+          <option value="proposal_ready">Подготовлено КП</option>
+          <option value="contacted">Связались</option>
+          <option value="replied">Получен ответ</option>
+          <option value="negotiation">Переговоры</option>
+          <option value="won">Успешно</option>
+          <option value="rejected">Отказ</option>
+          <option value="irrelevant">Неактуален</option>
+        </select>
+        <select id="companyPriorityFilter">
+          <option value="all">Любой приоритет</option>
+          <option value="high">Высокий</option>
+          <option value="medium">Средний</option>
+          <option value="low">Низкий</option>
+        </select>
+        <select id="companySortFilter">
+          <option value="id_desc">Сначала свежие</option>
+          <option value="score_desc">По Lead Score</option>
+          <option value="priority">По приоритету</option>
+        </select>
+      </div>
+      <div class="cards-grid" id="baseCards"></div>
+    </section>
+
+    <!-- TAB 5: ORDERS -->
+    <section id="tabOrders" class="section-stack hidden" aria-label="Заказы">
+      <details class="panel">
+        <summary>
+          <span>Добавить заказ вручную</span>
+          <span class="pill">+ Ручной ввод</span>
+        </summary>
+        <form class="form-grid" id="manualOrderForm" style="margin-top:12px;">
+          <label class="field">Заголовок<input type="text" id="mOrderTitle" required /></label>
+          <label class="field">Категория
+            <select id="mOrderCat">
+              <option value="web_development">Web Development</option>
+              <option value="backend_development">Backend Development</option>
+              <option value="telegram_bots">Telegram Bots</option>
+              <option value="automation">Automation</option>
+              <option value="ai_development">AI Development</option>
+              <option value="crm_integration">CRM Integration</option>
+              <option value="data_processing">Data Processing</option>
+              <option value="tech_support">Technical Support</option>
+            </select>
+          </label>
+          <label class="field">Бюджет<input type="text" id="mOrderBudget" placeholder="50 000 ₽" /></label>
+          <label class="field">Ссылка<input type="url" id="mOrderUrl" required placeholder="https://..." /></label>
+          <label class="field">Контакт<input type="text" id="mOrderContact" placeholder="@username" /></label>
+          <label class="field">Описание<input type="text" id="mOrderDesc" /></label>
+          <button type="submit" class="btn-primary">Сохранить заказ</button>
+        </form>
+      </details>
+
+      <div class="panel toolbar">
+        <input type="search" id="orderSearchInput" placeholder="Поиск по заказам..." />
+        <select id="orderCatFilter">
+          <option value="all">Все категории</option>
+          <option value="web_development">Web Development</option>
+          <option value="backend_development">Backend Development</option>
+          <option value="telegram_bots">Telegram Bots</option>
+          <option value="automation">Automation</option>
+          <option value="ai_development">AI Development</option>
+          <option value="crm_integration">CRM Integration</option>
+          <option value="data_processing">Data Processing</option>
+          <option value="tech_support">Technical Support</option>
+        </select>
+        <select id="orderStatusFilter">
+          <option value="all">Все статусы</option>
+          <option value="new">Новый</option>
+          <option value="contacted">Откликнулся</option>
+          <option value="waiting">Жду ответа</option>
+          <option value="interested">Интересно</option>
+          <option value="client">В работе</option>
+          <option value="rejected">Отказ</option>
+        </select>
+      </div>
+      <div class="cards-grid" id="ordersGrid"></div>
+    </section>
+
+    <!-- TAB 6: CRM (TASKS, INTERACTIONS, DUPLICATES) -->
+    <section id="tabCrm" class="section-stack hidden" aria-label="CRM">
+      <div class="panel" style="display:grid; gap:12px;">
+        <div class="section-head" style="margin-bottom:0;">
+          <h2>Задачи CRM</h2>
+        </div>
+        <form class="form-grid" id="taskCreateForm">
+          <label class="field">Новая задача<input type="text" id="taskTitleInput" placeholder="Например: Дожать стоматологию в Коврове" required /></label>
+          <button type="submit" class="btn-primary">Добавить задачу</button>
+        </form>
+        <div id="tasksList" class="section-stack" style="gap:8px;"></div>
       </div>
 
-      <div class="cards-grid" id="baseCards"></div>
+      <div class="panel">
+        <div class="section-head">
+          <h2>Возможные дубликаты (ручная проверка)</h2>
+          <span class="muted">Сомнительные совпадения не склеиваются автоматически</span>
+        </div>
+        <div id="duplicatesList" class="section-stack" style="gap:8px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>Лента взаимодействий</h2>
+        </div>
+        <div id="interactionsList" class="section-stack" style="gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 7: SETTINGS -->
+    <section id="tabSettings" class="section-stack hidden" aria-label="Настройки">
+      <div class="panel">
+        <div class="section-head">
+          <h2>Проверка WhatsApp (Green-API)</h2>
+          <span class="pill" id="waCredsBadge">Не настроено</span>
+        </div>
+        <form class="form-grid" id="waSettingsForm">
+          <label class="field">API URL<input type="url" id="greenUrlInput" placeholder="https://api.green-api.com" value="https://api.green-api.com" /></label>
+          <label class="field">idInstance<input type="text" id="greenIdInput" placeholder="1101..." /></label>
+          <label class="field">apiTokenInstance<input type="password" id="greenTokenInput" placeholder="Токен инстанса" /></label>
+          <button type="submit" class="btn-primary">Сохранить</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>Подключённые источники</h2>
+        </div>
+        <div id="sourcesList" class="section-stack" style="gap:8px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>AI-анализ (OpenAI-совместимый API)</h2>
+          <span class="pill" id="aiCredsBadge">Не настроен</span>
+        </div>
+        <form class="form-grid" id="aiSettingsForm">
+          <label class="field">API Base URL<input type="url" id="aiUrlInput" value="https://api.openai.com/v1" /></label>
+          <label class="field">Модель<input type="text" id="aiModelInput" value="gpt-4o-mini" /></label>
+          <label class="field">Лимит/день<input class="num" type="number" id="aiLimitInput" min="1" max="500" value="30" /></label>
+          <label class="field">API Key<input type="password" id="aiKeyInput" placeholder="sk-..." /></label>
+          <button type="submit" class="btn-primary">Сохранить AI</button>
+        </form>
+      </div>
+
+      <div class="panel" style="display:grid; gap:12px;">
+        <div class="section-head" style="margin-bottom:0;">
+          <h2>Автоматический поиск и перепроверка (APScheduler)</h2>
+        </div>
+        <form class="form-grid" id="scheduleForm">
+          <label class="field">Название<input type="text" id="schedName" placeholder="Хабр боты каждые 6ч" required /></label>
+          <label class="field">Тип задачи
+            <select id="schedTaskKind">
+              <option value="search">Поиск новых</option>
+              <option value="recheck_companies">Перепроверка компаний</option>
+              <option value="recheck_orders">Проверка заказов</option>
+            </select>
+          </label>
+          <label class="field">Источник
+            <select id="schedSource">
+              <option value="habr_freelance">Хабр Фриланс</option>
+              <option value="fl_ru">FL.ru RSS</option>
+            </select>
+          </label>
+          <label class="field">Запрос<input type="text" id="schedQuery" placeholder="python, бот" /></label>
+          <label class="field">Интервал (мин)<input class="num" type="number" id="schedInterval" min="5" value="360" /></label>
+          <button type="submit" class="btn-primary">Добавить расписание</button>
+        </form>
+        <div id="schedulesList" class="section-stack" style="gap:8px;"></div>
+      </div>
     </section>
   </div>
 
-  <!-- BOTTOM NAV -->
-  <nav class="bottom-nav" aria-label="Разделы">
-    <button type="button" class="nav-btn active" data-tab="today">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 3v18h18" />
-        <path d="m19 9-5 5-4-4-3 3" />
-      </svg>
-      Сегодня
-    </button>
-    <button type="button" class="nav-btn" data-tab="parser">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
-      </svg>
-      Парсер
-    </button>
-    <button type="button" class="nav-btn" data-tab="base">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <ellipse cx="12" cy="5" rx="9" ry="3" />
-        <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-        <path d="M3 12a9 3 0 0 0 18 0" />
-      </svg>
-      База
-    </button>
+  <!-- BOTTOM NAV (7 SECTIONS) -->
+  <nav class="bottom-nav nav-scroll" aria-label="Разделы">
+    <button type="button" class="nav-btn active" data-tab="dashboard">Dashboard</button>
+    <button type="button" class="nav-btn" data-tab="search">Поиск</button>
+    <button type="button" class="nav-btn" data-tab="opportunities">Возможности</button>
+    <button type="button" class="nav-btn" data-tab="companies">Компании</button>
+    <button type="button" class="nav-btn" data-tab="orders">Заказы</button>
+    <button type="button" class="nav-btn" data-tab="crm">CRM</button>
+    <button type="button" class="nav-btn" data-tab="settings">Настройки</button>
   </nav>
 
-  <!-- LEAD CARD MODAL -->
+  <!-- LEAD / COMPANY CARD MODAL -->
   <dialog id="leadDialog" closedby="any" aria-labelledby="modalTitle">
     <div class="modal-body">
       <div class="modal-head">
@@ -1151,55 +1453,36 @@
         </div>
         <div class="modal-nav">
           <span class="muted num" id="modalCounter">1 / 1</span>
-          <button type="button" id="prevLeadBtn" aria-label="Предыдущий лид" title="Предыдущий (←)">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-          </button>
-          <button type="button" id="nextLeadBtn" aria-label="Следующий лид" title="Следующий (→)">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-          <button type="button" id="closeDialogBtn" aria-label="Закрыть">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
+          <button type="button" id="prevLeadBtn" aria-label="Предыдущий">←</button>
+          <button type="button" id="nextLeadBtn" aria-label="Следующий">→</button>
+          <button type="button" id="closeDialogBtn" aria-label="Закрыть">✕</button>
         </div>
       </div>
 
       <div class="modal-contacts">
         <div id="modalAddress" class="muted"></div>
+        <div id="modalScoreInfo" class="muted"></div>
+        <div id="modalAnalysisInfo" class="muted"></div>
+        <div id="modalWaNotice" class="pill hidden"></div>
         <div class="row-btns" id="modalContactBtns"></div>
       </div>
 
       <div class="modal-section">
         <div class="modal-label-row">
           <label class="modal-label" for="messagePreview">Текст первого сообщения</label>
-          <select id="templateSelect" class="compact-select" aria-label="Шаблон сообщения">
-            <option value="universal">Короткий (универсальный)</option>
+          <select id="templateSelect" class="compact-select">
+            <option value="universal">Универсальный</option>
             <option value="food">Кофейня / еда</option>
-            <option value="service">Услуги / авто</option>
+            <option value="service">Услуги / запись</option>
             <option value="direct">Прямой вопрос</option>
           </select>
         </div>
         <textarea id="messagePreview"></textarea>
         <div class="row-btns">
-          <button type="button" class="btn-primary" id="copyMsgBtn">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect width="14" height="14" x="8" y="8" rx="2" />
-              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-            </svg>
-            Скопировать текст
-          </button>
-          <button type="button" class="btn-green" id="markContactedBtn">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            Написал
-          </button>
+          <button type="button" class="btn-primary" id="copyMsgBtn">Скопировать</button>
+          <button type="button" class="btn-green" id="markContactedBtn">Написал</button>
+          <button type="button" class="btn-ghost" id="analyzeCompanyBtn">Анализ и скоринг</button>
+          <button type="button" class="btn-ghost" id="analyzeCompanyAiBtn">AI-анализ</button>
         </div>
       </div>
 
@@ -1214,15 +1497,28 @@
       </label>
 
       <div class="modal-footer">
-        <a id="modalYandexLink" href="#" target="_blank" rel="noopener" class="chip-link">
-          Открыть на Яндекс.Картах
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-            <polyline points="15 3 21 3 21 9" />
-            <line x1="10" x2="21" y1="14" y2="3" />
-          </svg>
-        </a>
-        <button type="button" class="btn-danger" id="modalDeleteBtn">Удалить лида</button>
+        <a id="modalYandexLink" href="#" target="_blank" rel="noopener" class="chip-link">Открыть источник</a>
+        <button type="button" class="btn-danger" id="modalDeleteBtn">Удалить компанию</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ORDER DETAIL MODAL -->
+  <dialog id="orderDialog" closedby="any" aria-labelledby="orderModalTitle">
+    <div class="modal-body">
+      <div class="modal-head">
+        <div>
+          <h2 id="orderModalTitle">Заказ</h2>
+          <div class="muted" id="orderModalSub"></div>
+        </div>
+        <button type="button" id="closeOrderDialogBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="orderModalScore" class="muted"></div>
+      <div id="orderModalTech" class="evidence-list"></div>
+      <div id="orderModalDesc" style="white-space:pre-wrap;font-size:0.9rem;"></div>
+      <div class="modal-footer">
+        <a id="orderModalLink" href="#" target="_blank" rel="noopener" class="chip-link">Открыть оригинал</a>
+        <button type="button" class="btn-primary" id="orderAnalyzeBtn">Пересчитать скоринг</button>
       </div>
     </div>
   </dialog>
@@ -1237,36 +1533,36 @@
 
     const STATUS_LABELS = {
       new: "Новый",
-      contacted: "Написал",
+      needs_review: "Требует проверки",
+      qualified: "Подходит",
+      proposal_ready: "Подготовлено КП",
+      contacted: "Связались",
+      replied: "Получен ответ",
+      negotiation: "Переговоры",
+      won: "Успешно",
+      rejected: "Отказ",
+      irrelevant: "Неактуален",
       waiting: "Жду ответа",
       interested: "Интересно",
       client: "Клиент",
-      rejected: "Отказ",
     };
 
     const STAR_ICON = `<svg class="icon-sm" viewBox="0 0 24 24" fill="currentColor" style="color:var(--amber)" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
 
     const state = {
-      tab: "today",
+      tab: "dashboard",
+      searchMode: "business",
       leads: [],
       modalList: [],
       modalIndex: 0,
       pollTimer: null,
+      latestJobId: null,
       dailyGoal: Number(localStorage.getItem("dailyGoal") || 20),
       deleteConfirmTimer: null,
       toastTimer: null,
     };
 
     const dialog = document.getElementById("leadDialog");
-    if (!("closedBy" in HTMLDialogElement.prototype)) {
-      dialog.addEventListener("click", (e) => {
-        if (e.target !== dialog) return;
-        const r = dialog.getBoundingClientRect();
-        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
-          dialog.close();
-        }
-      });
-    }
 
     function showToast(msg, isError = false) {
       const el = document.getElementById("toast");
@@ -1274,7 +1570,7 @@
       el.classList.toggle("is-error", isError);
       el.classList.add("visible");
       clearTimeout(state.toastTimer);
-      state.toastTimer = setTimeout(() => el.classList.remove("visible"), 2200);
+      state.toastTimer = setTimeout(() => el.classList.remove("visible"), 2400);
     }
 
     function esc(str) {
@@ -1283,14 +1579,61 @@
       return d.innerHTML;
     }
 
+    async function apiJson(url, options) {
+      const res = await fetch(url, options);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        throw new Error(err.detail || `Ошибка ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function switchTab(tabName) {
+      state.tab = tabName;
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+      const map = {
+        dashboard: "tabDashboard",
+        search: "tabSearch",
+        opportunities: "tabOpportunities",
+        companies: "tabCompanies",
+        orders: "tabOrders",
+        crm: "tabCrm",
+        settings: "tabSettings",
+      };
+      Object.entries(map).forEach(([key, id]) => {
+        document.getElementById(id).classList.toggle("hidden", key !== tabName);
+      });
+      if (tabName === "dashboard") loadStats();
+      if (tabName === "search") pollJobs();
+      if (tabName === "opportunities") loadOpportunities();
+      if (tabName === "companies") loadCompanies();
+      if (tabName === "orders") loadOrders();
+      if (tabName === "crm") loadCrm();
+      if (tabName === "settings") loadSettings();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll("[data-search-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.searchMode = btn.dataset.searchMode;
+        document.querySelectorAll("[data-search-mode]").forEach((b) => b.classList.toggle("active", b.dataset.searchMode === state.searchMode));
+        document.getElementById("businessSearchForm").classList.toggle("hidden", state.searchMode !== "business");
+        document.getElementById("nichePresets").classList.toggle("hidden", state.searchMode !== "business");
+        document.getElementById("orderSearchForm").classList.toggle("hidden", state.searchMode !== "opportunity");
+      });
+    });
+
+    document.getElementById("orderSourceInput").addEventListener("change", (e) => {
+      document.getElementById("customFeedWrap").classList.toggle("hidden", e.target.value !== "rss_custom");
+    });
+
     function detectTemplateKind(lead) {
       const text = `${lead.category || ""} ${lead.query || ""} ${lead.name || ""}`.toLowerCase();
-      if (/(кофе|кафе|пекар|кондитер|ресторан|бар|пицц|шаурм|суши|еда|кулинар)/.test(text)) {
-        return "food";
-      }
-      if (/(авто|шино|сервис|барбер|салон|стоматолог|клиник|ремонт|мойк|услуг|маникюр)/.test(text)) {
-        return "service";
-      }
+      if (/(кофе|кафе|пекар|ресторан|еда)/.test(text)) return "food";
+      if (/(авто|шино|сервис|барбер|салон|стоматолог|клиник)/.test(text)) return "service";
       return "universal";
     }
 
@@ -1298,18 +1641,13 @@
       if (!phone) return "";
       const first = String(phone).split(";")[0];
       let digits = first.replace(/\D/g, "");
-      if (digits.length === 11 && digits.startsWith("8")) {
-        digits = "7" + digits.slice(1);
-      } else if (digits.length === 10) {
-        digits = "7" + digits;
-      }
+      if (digits.length === 11 && digits.startsWith("8")) digits = "7" + digits.slice(1);
+      else if (digits.length === 10) digits = "7" + digits;
       return digits.length >= 10 ? digits : "";
     }
 
     function getWaBaseUrl(lead) {
-      if (lead.whatsapp) {
-        return lead.whatsapp.split("?")[0];
-      }
+      if (lead.whatsapp) return lead.whatsapp.split("?")[0];
       const digits = normalizePhoneForWa(lead.phone);
       return digits ? `https://wa.me/${digits}` : "";
     }
@@ -1323,75 +1661,66 @@
     }
 
     function buildMessage(lead, kind) {
-      const name = (lead.name || "вас").replace(/\*/g, "").replace(/\s+/g, " ").trim();
-      const ratingNum = parseFloat(String(lead.rating || "").replace(",", "."));
-      const ratingNote = Number.isFinite(ratingNum) && ratingNum >= 4.2
-        ? `рейтинг ${lead.rating} отличный`
-        : "карточка живая";
+      const name = (lead.name || "вас").replace(/\*/g, "").trim();
       const siteGap = lead.has_website === "clients.site"
         ? "вместо нормального сайта стоит стандартная заглушка Яндекса"
-        : "своего сайта в профиле пока нет";
-
-      if (kind === "food") {
-        return `Добрый день! Листал Яндекс.Карты и зацепился за «${name}» — ${ratingNote}, но ${siteGap}. Могу собрать вам лёгкий сайт с меню, фотками и кнопкой заказа/брони, чтобы люди не уходили к конкурентам. Скинуть пару примеров, как это выглядит?`;
-      }
-      if (kind === "service") {
-        return `Здравствуйте! Видел «${name}» на Яндекс.Картах — ${ratingNote}, а вот ${siteGap}. Делаю понятные сайты с прайсом и записью для локального бизнеса, чтобы клиенты приходили напрямую. Если актуально, покажу 2–3 похожих проекта.`;
-      }
-      if (kind === "direct") {
-        return `Добрый день! Наткнулся на «${name}» на Яндекс.Картах — вижу, что ${siteGap}. Подскажите, вообще рассматриваете запуск нормального сайта, чтобы дожимать тех, кто ищет вас с телефона?`;
-      }
-      return `Добрый день! Увидел «${name}» на Яндекс.Картах — ${ratingNote}, но ${siteGap}. Занимаюсь разработкой сайтов под ключ для локального бизнеса: могу за пару дней собрать аккуратный вариант под заявки с телефона. Интересно глянуть примеры?`;
-    }
-
-    function switchTab(tabName) {
-      state.tab = tabName;
-      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
-      document.getElementById("tabToday").classList.toggle("hidden", tabName !== "today");
-      document.getElementById("tabParser").classList.toggle("hidden", tabName !== "parser");
-      document.getElementById("tabBase").classList.toggle("hidden", tabName !== "base");
-      if (tabName === "today") loadStats();
-      if (tabName === "parser") loadParserLeads();
-      if (tabName === "base") loadBaseLeads();
-    }
-
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
-
-    async function apiJson(url, options) {
-      const res = await fetch(url, options);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
-        throw new Error(err.detail || `Ошибка ${res.status}`);
-      }
-      return res.json();
+        : lead.has_website === "micro_site"
+          ? `сейчас вместо полноценного сайта стоит мини-страница (${lead.domain || "Taplink"}) — для соцсетей норм, но для поиска и заявок не совсем подходит`
+          : lead.has_website === "no"
+            ? "своего сайта в профиле пока нет"
+            : "есть точки роста по сайту и заявкам";
+      if (kind === "food") return `Добрый день! Увидел «${name}» на Яндекс.Картах — ${siteGap}. Могу собрать лёгкий сайт с меню и кнопкой заказа. Скинуть примеры?`;
+      if (kind === "service") return `Здравствуйте! Видел «${name}» на Яндекс.Картах — ${siteGap}. Делаю сайты и Telegram-ботов для записи клиентов. Покажу похожие проекты?`;
+      if (kind === "direct") return `Добрый день! Наткнулся на «${name}» на Яндекс.Картах — вижу, что ${siteGap}. Рассматриваете запуск нормального сайта или бота для заявок?`;
+      return `Добрый день! Увидел «${name}» на Яндекс.Картах — ${siteGap}. Занимаюсь разработкой сайтов, Telegram-ботов и автоматизацией под ключ. Интересно глянуть примеры?`;
     }
 
     async function loadStats() {
-      const goalInput = document.getElementById("goalInput");
-      goalInput.value = state.dailyGoal;
+      document.getElementById("goalInput").value = state.dailyGoal;
       try {
         const data = await apiJson(`/api/stats?daily_goal=${state.dailyGoal}`);
-
         document.getElementById("todayTouches").textContent = data.today_touches;
         document.getElementById("goalTarget").textContent = data.daily_goal;
         const pct = Math.min(100, Math.round((data.today_touches / data.daily_goal) * 100));
         const bar = document.getElementById("goalBar");
         bar.style.inlineSize = `${pct}%`;
         bar.classList.toggle("complete", pct >= 100);
-        document.getElementById("goalProgressWrap").setAttribute("aria-valuenow", String(pct));
-
-        const left = Math.max(0, data.daily_goal - data.today_touches);
-        document.getElementById("goalHint").textContent = left === 0
+        document.getElementById("goalHint").textContent = data.today_touches >= data.daily_goal
           ? "План на сегодня выполнен."
-          : `До дневной цели осталось: ${left}`;
+          : `До дневной цели осталось: ${data.daily_goal - data.today_touches}`;
+
+        const s = data.summary || {};
+        document.getElementById("totalBadge").textContent = `${s.companies_total || 0} комп. · ${s.orders_total || 0} зак.`;
+        document.getElementById("summaryKpis").innerHTML = [
+          ["Компаний", s.companies_total || 0],
+          ["Заказов", s.orders_total || 0],
+          ["Новых лидов", s.new_leads || 0],
+          ["Перспективных возм.", s.promising_opportunities || 0],
+          ["Лидов с контактами", s.leads_with_contacts || 0],
+          ["Подготовлено КП", s.prepared_proposals || 0],
+          ["Получено ответов", s.replies_count || 0],
+          ["Успешных сделок", s.won_deals || 0],
+        ].map(([label, val]) => `<div class="kpi-card"><span class="muted">${label}</span><strong class="num">${val}</strong></div>`).join("");
+
+        const an = data.analytics || {};
+        const anItems = [
+          ...(an.by_source || []).map((x) => [`Источник: ${x.name}`, x.count]),
+          ...(an.by_service || []).map((x) => [`Услуга: ${x.name}`, x.count]),
+        ];
+        document.getElementById("analyticsGrid").innerHTML = anItems.length
+          ? anItems.map(([label, val]) => `<div class="kpi-card"><span class="muted">${esc(label)}</span><strong class="num">${val}</strong></div>`).join("")
+          : `<div class="muted">Аналитика появится после первых поисков и анализа.</div>`;
+
+        try {
+          const nRes = await apiJson("/api/notifications");
+          const unread = (nRes.notifications || []).filter((n) => !n.is_read);
+          document.getElementById("notificationsList").innerHTML = unread.length
+            ? unread.slice(0, 5).map((n) => `<div class="item-row"><div><strong>${esc(n.title)}</strong><div class="muted">${esc(n.message)}</div></div></div>`).join("")
+            : `<div class="muted">Новых уведомлений нет.</div>`;
+        } catch { /* silent */ }
 
         const c = data.counts_by_status || {};
         const w = data.week_stats || {};
-        const total = Object.values(c).reduce((a, b) => a + b, 0);
-        document.getElementById("totalBadge").textContent = `${total} в базе`;
-
         const boxes = [
           ["new", "Новых", c.new || 0, "ожидают касания"],
           ["contacted", "Написал", c.contacted || 0, `за 7 дн: ${w.contacted || 0}`],
@@ -1400,8 +1729,8 @@
           ["client", "Клиенты", c.client || 0, `за 7 дн: ${w.client || 0}`],
           ["rejected", "Отказы", c.rejected || 0, `за 7 дн: ${w.rejected || 0}`],
         ];
-        document.getElementById("statGrid").innerHTML = boxes.map(([statusKey, label, val, sub]) => `
-          <button type="button" class="stat-box" data-funnel-status="${statusKey}">
+        document.getElementById("statGrid").innerHTML = boxes.map(([k, label, val, sub]) => `
+          <button type="button" class="stat-box" data-funnel-status="${k}">
             <span class="muted">${label}</span>
             <strong class="num">${val}</strong>
             <span class="stat-sub">${sub}</span>
@@ -1409,133 +1738,273 @@
         `).join("");
 
         const actList = document.getElementById("activityList");
-        if (!data.recent_activity.length) {
-          actList.innerHTML = `<div class="muted">Пока нет касаний. Открой любого лида и отметь статус «Написал».</div>`;
-        } else {
-          actList.innerHTML = data.recent_activity.map((a) => `
-            <button type="button" class="activity-item" data-lead-id="${a.lead_id}">
-              <span class="activity-main">
-                <strong>${esc(a.name)}</strong>
-                <span class="muted">${esc(a.city)}</span>
-              </span>
-              <span class="activity-meta">
-                <span class="status-chip status-${esc(a.new_status)}">${STATUS_LABELS[a.new_status] || a.new_status}</span>
-                <span class="muted num">${esc(a.created_at.slice(5, 16))}</span>
-              </span>
-            </button>
-          `).join("");
-        }
+        actList.innerHTML = data.recent_activity.length
+          ? data.recent_activity.map((a) => `
+              <button type="button" class="activity-item" data-lead-id="${a.lead_id}">
+                <span class="activity-main"><strong>${esc(a.name)}</strong><span class="muted">${esc(a.city)}</span></span>
+                <span class="activity-meta">
+                  <span class="status-chip status-${esc(a.new_status)}">${STATUS_LABELS[a.new_status] || a.new_status}</span>
+                  <span class="muted num">${esc(a.created_at.slice(5, 16))}</span>
+                </span>
+              </button>
+            `).join("")
+          : `<div class="muted">Пока нет касаний.</div>`;
       } catch (err) {
-        showToast(err.message || "Не удалось загрузить статистику", true);
+        showToast(err.message, true);
       }
     }
 
-    function renderLeadCards(containerId, leads) {
-      const container = document.getElementById(containerId);
-      if (!leads.length) {
-        const isParser = containerId === "parserCards";
-        container.innerHTML = `
-          <div class="panel empty-state">
-            <p class="muted">${isParser ? "По этим фильтрам ничего не найдено. Запусти парсер или ослабь фильтр." : "В базе с таким статусом пока пусто."}</p>
-            <button type="button" class="btn-ghost" data-reset-filter="${containerId}">Сбросить фильтры</button>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = leads.map((lead, index) => {
-        let badge = `<span class="badge badge-no">Без сайта</span>`;
-        if (lead.has_website === "clients.site") badge = `<span class="badge badge-clients">clients.site</span>`;
-        else if (lead.has_website === "yes") badge = `<span class="badge badge-yes">Есть сайт</span>`;
-
-        const links = [];
-        if (lead.telegram) links.push(`<span class="chip-link">TG</span>`);
-        if (getWaBaseUrl(lead)) {
-          if (lead.wa_status === "yes") links.push(`<span class="chip-link wa-yes">WA ✓</span>`);
-          else if (lead.wa_status === "no") links.push(`<span class="chip-link wa-no">WA ✕</span>`);
-          else links.push(`<span class="chip-link">WA</span>`);
-        }
-        if (lead.phone) links.push(`<span class="chip-link">Тел</span>`);
-        if (lead.vk) links.push(`<span class="chip-link">VK</span>`);
-        if (lead.notes) links.push(`<span class="chip-link">Заметка</span>`);
-
-        return `
-          <button type="button" class="lead-card" data-index="${index}" data-source="${containerId}">
-            <div class="lead-head">
-              <div>
-                <div class="lead-title">${esc(lead.name || "Без названия")}</div>
-                <div class="lead-sub">${esc(lead.city)} · ${esc(lead.category || lead.query)}</div>
-              </div>
-              ${badge}
-            </div>
-            <div class="lead-meta num">
-              ${STAR_ICON}
-              <span>${esc(lead.rating || "—")}</span>
-              ${lead.reviews ? `<span class="muted">(${esc(lead.reviews)})</span>` : ""}
-              <span class="muted">· ${esc(lead.address || "адрес не указан")}</span>
-            </div>
-            <div class="lead-actions">
-              <div class="icon-links">${links.join("") || `<span class="muted">нет контактов</span>`}</div>
-              <span class="status-chip status-${esc(lead.lead_status)}">${STATUS_LABELS[lead.lead_status] || lead.lead_status}</span>
-            </div>
-          </button>
-        `;
-      }).join("");
-    }
-
-    async function loadParserLeads() {
+    async function loadCompanies() {
       const params = new URLSearchParams({
-        site_filter: document.getElementById("parserSiteFilter").value,
-        lead_status: "all",
-        search: document.getElementById("parserSearch").value.trim(),
-      });
-      document.getElementById("exportBtn").href = `/api/leads/export?${params.toString()}`;
-      try {
-        const data = await apiJson(`/api/leads?${params.toString()}`);
-        state.leads = data.leads;
-        renderLeadCards("parserCards", data.leads);
-      } catch (err) {
-        showToast(err.message || "Ошибка загрузки лидов", true);
-      }
-    }
-
-    async function loadBaseLeads() {
-      const params = new URLSearchParams({
-        site_filter: "all",
+        site_filter: document.getElementById("companySiteFilter").value,
         lead_status: document.getElementById("baseStatusFilter").value,
+        priority: document.getElementById("companyPriorityFilter").value,
+        sort_by: document.getElementById("companySortFilter").value,
         search: document.getElementById("baseSearch").value.trim(),
       });
       document.getElementById("exportBtn").href = `/api/leads/export?${params.toString()}`;
       try {
-        const data = await apiJson(`/api/leads?${params.toString()}`);
-        state.leads = data.leads;
-        renderLeadCards("baseCards", data.leads);
+        const data = await apiJson(`/api/companies?${params.toString()}`);
+        state.leads = data.companies;
+        const container = document.getElementById("baseCards");
+        if (!data.companies.length) {
+          container.innerHTML = `<div class="panel empty-state"><p class="muted">Компании по заданным фильтрам не найдены.</p></div>`;
+          return;
+        }
+        container.innerHTML = data.companies.map((lead, index) => {
+          let badge = `<span class="badge badge-no">Без сайта</span>`;
+          if (lead.has_website === "clients.site") badge = `<span class="badge badge-clients">clients.site</span>`;
+          else if (lead.has_website === "micro_site") badge = `<span class="badge badge-clients">Taplink / мини-сайт</span>`;
+          else if (lead.has_website === "yes") badge = `<span class="badge badge-yes">Есть сайт</span>`;
+          const tierBadge = `<span class="pill tier-${esc(lead.tier || 'cold')} num">Score ${lead.score || 0}</span>`;
+          const links = [];
+          if (lead.telegram) links.push(`<span class="chip-link">TG</span>`);
+          if (getWaBaseUrl(lead)) links.push(`<span class="chip-link ${lead.wa_status === 'yes' ? 'wa-yes' : (lead.wa_status === 'no' ? 'wa-no' : '')}">WA</span>`);
+          if (lead.phone) links.push(`<span class="chip-link">Тел</span>`);
+          if (lead.opportunities_count) links.push(`<span class="chip-link">Возм: ${lead.opportunities_count}</span>`);
+          return `
+            <button type="button" class="lead-card" data-index="${index}">
+              <div class="lead-head">
+                <div>
+                  <div class="lead-title">${esc(lead.name || "Без названия")}</div>
+                  <div class="lead-sub">${esc(lead.city)} · ${esc(lead.category || lead.query)}</div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">${tierBadge}${badge}</div>
+              </div>
+              <div class="lead-meta num">
+                ${STAR_ICON}<span>${esc(lead.rating || "—")}</span>
+                <span class="muted">· ${esc(lead.address || "адрес не указан")}</span>
+              </div>
+              <div class="lead-actions">
+                <div class="icon-links">${links.join("") || `<span class="muted">нет контактов</span>`}</div>
+                <span class="status-chip status-${esc(lead.lead_status)}">${STATUS_LABELS[lead.lead_status] || lead.lead_status}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
       } catch (err) {
-        showToast(err.message || "Ошибка загрузки базы", true);
+        showToast(err.message, true);
       }
     }
 
-    function resetDeleteConfirm() {
-      clearTimeout(state.deleteConfirmTimer);
-      const delBtn = document.getElementById("modalDeleteBtn");
-      delBtn.classList.remove("confirming");
-      delBtn.textContent = "Удалить лида";
+    async function loadOrders() {
+      const params = new URLSearchParams({
+        category: document.getElementById("orderCatFilter").value,
+        status: document.getElementById("orderStatusFilter").value,
+        search: document.getElementById("orderSearchInput").value.trim(),
+      });
+      try {
+        const data = await apiJson(`/api/orders?${params.toString()}`);
+        const grid = document.getElementById("ordersGrid");
+        if (!data.orders.length) {
+          grid.innerHTML = `<div class="panel empty-state"><p class="muted">Заказов пока нет. Запусти поиск заказов во вкладке «Поиск» или добавь вручную.</p></div>`;
+          return;
+        }
+        grid.innerHTML = data.orders.map((o) => `
+          <div class="panel" style="display:grid; gap:10px;">
+            <div class="lead-head">
+              <div>
+                <div class="lead-title">${esc(o.title)}</div>
+                <div class="lead-sub">${esc(o.category)} · ${esc(o.budget_text || (o.budget_amount ? `${o.budget_amount} ₽` : "Бюджет не указан"))}</div>
+              </div>
+              <span class="pill tier-${esc(o.tier)} num">Score ${o.score}</span>
+            </div>
+            <div class="muted">${esc((o.description || "").slice(0, 220))}</div>
+            <div class="lead-actions">
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="button" class="btn-ghost" data-order-detail="${o.id}">Подробнее</button>
+                <a class="chip-link" href="${esc(o.external_url)}" target="_blank" rel="noopener">Оригинал</a>
+              </div>
+              <select class="compact-select" data-order-status="${o.id}">
+                ${Object.entries(STATUS_LABELS).map(([k, l]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${l}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadOpportunities() {
+      try {
+        const srvRes = await apiJson("/api/services");
+        const srvSelect = document.getElementById("oppServiceFilter");
+        if (srvSelect.options.length <= 1) {
+          srvRes.services.forEach((s) => {
+            const opt = document.createElement("option");
+            opt.value = s.code;
+            opt.textContent = s.name;
+            srvSelect.appendChild(opt);
+          });
+        }
+        const params = new URLSearchParams({
+          kind: document.getElementById("oppKindFilter").value,
+          status: document.getElementById("oppStatusFilter").value,
+          service_code: srvSelect.value,
+        });
+        const data = await apiJson(`/api/opportunities?${params.toString()}`);
+        const grid = document.getElementById("opportunitiesGrid");
+        if (!data.opportunities.length) {
+          grid.innerHTML = `<div class="panel empty-state"><p class="muted">Возможностей пока нет.</p></div>`;
+          return;
+        }
+        grid.innerHTML = data.opportunities.map((opp) => `
+          <div class="panel" style="display:grid; gap:10px;">
+            <div class="lead-head">
+              <div>
+                <div class="lead-title">${esc(opp.title)}</div>
+                <div class="lead-sub">${esc(opp.service_name || opp.kind)} · ${esc(opp.company_name || "Заказ")}</div>
+              </div>
+              <span class="pill tier-${esc(opp.tier)} num">Score ${opp.score}</span>
+            </div>
+            <div class="muted">${esc(opp.summary)}</div>
+            ${opp.reasoning ? `<div class="muted"><strong>Обоснование (${esc(opp.analysis_level)}, увер. ${Math.round((opp.confidence || 0.7) * 100)}%):</strong> ${esc(opp.reasoning)}</div>` : ""}
+            <div class="evidence-list">
+              ${opp.evidences.map((e) => `<span class="chip-link">${esc(e.title)}</span>`).join("")}
+            </div>
+            ${opp.outreach_draft ? `<textarea class="compact-opp-draft" data-opp-draft="${opp.id}" style="min-block-size:70px;">${esc(opp.outreach_draft)}</textarea>` : ""}
+            ${(opp.offer_variants || []).length ? `<div class="evidence-list">${opp.offer_variants.map((v) => `<span class="pill">${esc(v.tier)}: ${esc(v.price_hint)}</span>`).join("")}</div>` : ""}
+            <div class="lead-actions">
+              <button type="button" class="btn-ghost" data-gen-outreach="${opp.id}">Подготовить КП</button>
+              <select class="compact-select" data-opp-status="${opp.id}">
+                ${Object.entries(STATUS_LABELS).map(([k, l]) => `<option value="${k}" ${opp.status === k ? "selected" : ""}>${l}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadCrm() {
+      try {
+        const [tasksRes, dupsRes, interRes] = await Promise.all([
+          apiJson("/api/crm/tasks"),
+          apiJson("/api/duplicates"),
+          apiJson("/api/crm/interactions"),
+        ]);
+        document.getElementById("tasksList").innerHTML = tasksRes.tasks.length
+          ? tasksRes.tasks.map((t) => `
+              <div class="item-row">
+                <div>
+                  <strong style="${t.status === 'done' ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(t.title)}</strong>
+                  <div class="muted num">${esc(t.created_at)}</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${t.status === "open" ? `<button type="button" class="btn-green" data-task-done="${t.id}">Готово</button>` : ""}
+                  <button type="button" class="btn-danger" data-task-del="${t.id}">Удалить</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="muted">Активных задач нет.</div>`;
+
+        document.getElementById("duplicatesList").innerHTML = dupsRes.duplicates.length
+          ? dupsRes.duplicates.map((d) => `
+              <div class="item-row">
+                <div>
+                  <strong>${esc(d.company_a.name)} ↔ ${esc(d.company_b.name)}</strong>
+                  <div class="muted">${esc(d.reason)} · ${esc(d.company_a.city)}</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn-primary" data-dup-merge="${d.id}">Объединить</button>
+                  <button type="button" class="btn-ghost" data-dup-dismiss="${d.id}">Разные</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="muted">Сомнительных дублей нет.</div>`;
+
+        document.getElementById("interactionsList").innerHTML = interRes.interactions.length
+          ? interRes.interactions.map((i) => `
+              <div class="item-row">
+                <div>
+                  <strong>${esc(i.kind)} (${esc(i.channel)})</strong>
+                  <span class="muted">${esc(i.old_status ? `${i.old_status} → ${i.new_status}` : i.content)}</span>
+                </div>
+                <span class="muted num">${esc(i.created_at)}</span>
+              </div>
+            `).join("")
+          : `<div class="muted">Взаимодействий пока нет.</div>`;
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadSettings() {
+      loadWaSettings();
+      try {
+        const [srcRes, schedRes, aiRes] = await Promise.all([
+          apiJson("/api/sources"),
+          apiJson("/api/scheduler"),
+          apiJson("/api/settings/ai"),
+        ]);
+        document.getElementById("aiUrlInput").value = aiRes.ai_api_url || "https://api.openai.com/v1";
+        document.getElementById("aiModelInput").value = aiRes.ai_model || "gpt-4o-mini";
+        document.getElementById("aiLimitInput").value = aiRes.ai_daily_limit || 30;
+        const aiBadge = document.getElementById("aiCredsBadge");
+        aiBadge.textContent = aiRes.has_api_key ? `Подключено (${aiRes.usage_count}/${aiRes.ai_daily_limit})` : "Не настроен";
+        aiBadge.classList.toggle("wa-yes", Boolean(aiRes.has_api_key));
+
+        document.getElementById("sourcesList").innerHTML = srcRes.sources.map((s) => `
+          <div class="item-row">
+            <div><strong>${esc(s.name)}</strong> <span class="muted">(${esc(s.code)} · ${esc(s.kind)})</span></div>
+            <span class="pill ${s.enabled ? 'wa-yes' : ''}">${s.enabled ? 'Активен' : 'Выкл'}</span>
+          </div>
+        `).join("");
+        document.getElementById("schedulesList").innerHTML = schedRes.schedules.length
+          ? schedRes.schedules.map((sc) => `
+              <div class="item-row">
+                <div>
+                  <strong>${esc(sc.name)}</strong>
+                  <div class="muted">${esc(sc.task_kind || 'search')} · ${esc(sc.source_code)} · каждые ${sc.interval_minutes} мин</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn-ghost" data-sched-toggle="${sc.id}">${sc.enabled ? "Выкл" : "Вкл"}</button>
+                  <button type="button" class="btn-danger" data-sched-del="${sc.id}">Удалить</button>
+                </div>
+              </div>
+            `).join("")
+          : `<div class="muted">Расписаний пока нет.</div>`;
+      } catch (err) {
+        showToast(err.message, true);
+      }
     }
 
     function openLeadModal(index) {
       if (!state.modalList.length) return;
       state.modalIndex = Math.max(0, Math.min(index, state.modalList.length - 1));
       const lead = state.modalList[state.modalIndex];
-      resetDeleteConfirm();
-
       document.getElementById("modalTitle").textContent = lead.name || "Без названия";
-      document.getElementById("modalSub").textContent = `${lead.city || ""} · ${lead.category || lead.query || ""} · ★ ${lead.rating || "—"}`;
+      document.getElementById("modalSub").textContent = `${lead.city || ""} · ${lead.category || lead.query || ""} · Score ${lead.score || 0}`;
       document.getElementById("modalCounter").textContent = `${state.modalIndex + 1} / ${state.modalList.length}`;
       document.getElementById("prevLeadBtn").disabled = state.modalIndex === 0;
       document.getElementById("nextLeadBtn").disabled = state.modalIndex === state.modalList.length - 1;
       document.getElementById("modalAddress").textContent = lead.address || "Адрес не указан";
+      document.getElementById("modalScoreInfo").textContent = lead.score_explanation || `Score: ${lead.score || 0}`;
+      document.getElementById("modalAnalysisInfo").textContent = lead.analysis_summary || "";
       document.getElementById("modalNotes").value = lead.notes || "";
-      document.getElementById("modalYandexLink").href = lead.yandex_url;
+      document.getElementById("modalYandexLink").href = lead.primary_url || lead.yandex_url || "#";
 
       const btns = [];
       const waBase = getWaBaseUrl(lead);
@@ -1547,25 +2016,31 @@
         btns.push(`<a id="waDirectLink" class="${waCls}" data-base-url="${esc(waBase)}" href="${esc(waBase)}" target="_blank" rel="noopener">${waLabel}</a>`);
       }
       if (lead.phone) {
-        btns.push(`<button type="button" class="btn-ghost" id="checkWaBtn" data-check-wa="${lead.id}">${lead.wa_status ? "Перепроверить WA" : "Проверить WA"}</button>`);
+        btns.push(`<button type="button" class="btn-ghost" data-check-wa="${lead.id}">${lead.wa_status ? "Перепроверить WA" : "Проверить WA"}</button>`);
+        btns.push(`<button type="button" class="btn-ghost num" data-copy-phone="${esc(lead.phone.split(';')[0].trim())}">${esc(lead.phone.split(';')[0].trim())}</button>`);
+      }
+      const waNotice = document.getElementById("modalWaNotice");
+      if (lead.wa_status === "yes") {
+        waNotice.textContent = "WhatsApp: номер зарегистрирован ✓";
+        waNotice.className = "pill wa-yes";
+      } else if (lead.wa_status === "no") {
+        waNotice.textContent = "WhatsApp: номер не найден в WA ✕";
+        waNotice.className = "pill wa-no";
+      } else {
+        waNotice.className = "pill hidden";
       }
       if (lead.telegram) btns.push(`<a class="btn-ghost" href="${esc(lead.telegram)}" target="_blank" rel="noopener">Telegram</a>`);
-      if (lead.phone) {
-        const firstPhone = lead.phone.split(";")[0].trim();
-        btns.push(`<button type="button" class="btn-ghost num" data-copy-phone="${esc(firstPhone)}" title="Скопировать номер">${esc(firstPhone)}</button>`);
-      }
       if (lead.vk) btns.push(`<a class="btn-ghost" href="${esc(lead.vk)}" target="_blank" rel="noopener">VK</a>`);
-      document.getElementById("modalContactBtns").innerHTML = btns.join("") || `<span class="muted">Прямые контакты не найдены</span>`;
+      document.getElementById("modalContactBtns").innerHTML = btns.join("") || `<span class="muted">Контактов нет</span>`;
 
-      const templateSelect = document.getElementById("templateSelect");
-      templateSelect.value = detectTemplateKind(lead);
-      document.getElementById("messagePreview").value = buildMessage(lead, templateSelect.value);
+      const tpl = document.getElementById("templateSelect");
+      tpl.value = detectTemplateKind(lead);
+      document.getElementById("messagePreview").value = buildMessage(lead, tpl.value);
       syncWaLink();
 
-      document.getElementById("modalStatusPills").innerHTML = Object.entries(STATUS_LABELS).map(([k, label]) => `
-        <button type="button" class="status-pill ${lead.lead_status === k ? "active" : ""}" data-status="${k}">${label}</button>
+      document.getElementById("modalStatusPills").innerHTML = Object.entries(STATUS_LABELS).map(([k, l]) => `
+        <button type="button" class="status-pill ${lead.lead_status === k ? "active" : ""}" data-status="${k}">${l}</button>
       `).join("");
-
       if (!dialog.open) dialog.showModal();
     }
 
@@ -1578,13 +2053,60 @@
         });
         lead.lead_status = newStatus;
         openLeadModal(state.modalIndex);
-        if (state.tab === "parser") loadParserLeads();
-        if (state.tab === "base") loadBaseLeads();
+        if (state.tab === "companies") loadCompanies();
         loadStats();
-        showToast(`Статус: ${STATUS_LABELS[newStatus] || newStatus}`);
+        showToast(`Статус: ${STATUS_LABELS[newStatus]}`);
       } catch (err) {
-        showToast(err.message || "Не удалось обновить статус", true);
+        showToast(err.message, true);
       }
+    }
+
+    async function pollJobs() {
+      try {
+        const data = await apiJson("/api/jobs");
+        const jobs = data.jobs || [];
+        document.getElementById("jobsHistoryList").innerHTML = jobs.map((j) => `
+          <div class="item-row">
+            <div>
+              <strong>#${j.id} · ${esc(j.kind === 'business' ? `${j.city} — ${j.query}` : `${j.source_code}: ${j.query || j.category}`)}</strong>
+              <div class="muted num">${esc(j.status)} (${esc(j.stage)}) · Найдено: ${j.found_urls} · Сохранено: ${j.saved_leads} ${j.error ? `· ${esc(j.error)}` : ""}</div>
+            </div>
+            ${j.status === "error" ? `<button type="button" class="btn-ghost" data-retry-job="${j.id}">Повторить</button>` : ""}
+          </div>
+        `).join("") || `<div class="muted">Задач пока нет.</div>`;
+
+        const latest = jobs[0];
+        const banner = document.getElementById("jobBanner");
+        const jobBar = document.getElementById("jobProgressBar");
+        if (!latest) return;
+        state.latestJobId = latest.id;
+        banner.classList.remove("is-error", "is-done");
+        document.getElementById("jobRetryWrap").classList.add("hidden");
+
+        if (latest.status === "running") {
+          banner.classList.add("active");
+          const total = Math.max(1, latest.found_urls || latest.target_limit || 1);
+          jobBar.style.inlineSize = `${Math.min(100, Math.round((latest.processed / total) * 100))}%`;
+          document.getElementById("jobStatusText").textContent = `Выполняется (${latest.stage}): ${latest.query}`;
+          document.getElementById("jobMetaText").textContent = `Найдено: ${latest.found_urls} · Обработано: ${latest.processed} · Сохранено: ${latest.saved_leads}`;
+          if (!state.pollTimer) state.pollTimer = setInterval(pollJobs, 2500);
+        } else {
+          if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+          if (latest.status === "error") {
+            banner.classList.add("active", "is-error");
+            jobBar.style.inlineSize = "0%";
+            document.getElementById("jobStatusText").textContent = `Ошибка: ${latest.error}`;
+            document.getElementById("jobRetryWrap").classList.remove("hidden");
+          } else if (latest.status === "done") {
+            banner.classList.add("active", "is-done");
+            jobBar.style.inlineSize = "100%";
+            jobBar.classList.add("complete");
+            document.getElementById("jobStatusText").textContent = `Готово: ${latest.query}`;
+            document.getElementById("jobMetaText").textContent = `Сохранено: ${latest.saved_leads}`;
+          }
+          loadStats();
+        }
+      } catch { /* silent */ }
     }
 
     document.addEventListener("click", async (e) => {
@@ -1594,249 +2116,349 @@
         openLeadModal(Number(card.dataset.index));
         return;
       }
-
-      const funnelBtn = e.target.closest("[data-funnel-status]");
-      if (funnelBtn) {
-        document.getElementById("baseStatusFilter").value = funnelBtn.dataset.funnelStatus;
-        document.getElementById("baseSearch").value = "";
-        switchTab("base");
+      const funnel = e.target.closest("[data-funnel-status]");
+      if (funnel) {
+        document.getElementById("baseStatusFilter").value = funnel.dataset.funnelStatus;
+        switchTab("companies");
         return;
       }
-
       const actBtn = e.target.closest("[data-lead-id]");
       if (actBtn) {
-        const targetId = Number(actBtn.dataset.leadId);
+        const id = Number(actBtn.dataset.leadId);
+        const data = await apiJson("/api/companies?site_filter=all");
+        const idx = data.companies.findIndex((c) => c.id === id);
+        if (idx >= 0) { state.modalList = data.companies; openLeadModal(idx); }
+        return;
+      }
+      const retryBtn = e.target.closest("[data-retry-job]");
+      if (retryBtn) {
         try {
-          const data = await apiJson("/api/leads?site_filter=all&lead_status=all");
-          const idx = data.leads.findIndex((l) => l.id === targetId);
-          if (idx >= 0) {
-            state.modalList = data.leads;
-            openLeadModal(idx);
-          }
-        } catch (err) {
-          showToast("Не удалось открыть лида", true);
-        }
+          await apiJson(`/api/search-jobs/${retryBtn.dataset.retryJob}/retry`, { method: "POST" });
+          showToast("Задача перезапущена");
+          pollJobs();
+        } catch (err) { showToast(err.message, true); }
         return;
       }
-
-      const resetBtn = e.target.closest("[data-reset-filter]");
-      if (resetBtn) {
-        if (resetBtn.dataset.resetFilter === "parserCards") {
-          document.getElementById("parserSearch").value = "";
-          document.getElementById("parserSiteFilter").value = "all";
-          loadParserLeads();
-        } else {
-          document.getElementById("baseSearch").value = "";
-          document.getElementById("baseStatusFilter").value = "all";
-          loadBaseLeads();
-        }
+      const genBtn = e.target.closest("[data-gen-outreach]");
+      if (genBtn) {
+        try {
+          const res = await apiJson(`/api/opportunities/${genBtn.dataset.genOutreach}/outreach`, { method: "POST" });
+          await navigator.clipboard.writeText(res.text);
+          showToast("КП и черновик сохранены и скопированы!");
+          loadOpportunities();
+        } catch (err) { showToast(err.message, true); }
         return;
       }
-
+      const orderBtn = e.target.closest("[data-order-detail]");
+      if (orderBtn) {
+        try {
+          const o = await apiJson(`/api/orders/${orderBtn.dataset.orderDetail}`);
+          state.activeOrderId = o.id;
+          document.getElementById("orderModalTitle").textContent = o.title;
+          document.getElementById("orderModalSub").textContent = `${o.category} · ${o.budget_text || "Бюджет не указан"} ${o.deadline_text ? `· ${o.deadline_text}` : ""}`;
+          document.getElementById("orderModalScore").textContent = o.score_explanation || `Score: ${o.score}`;
+          document.getElementById("orderModalTech").innerHTML = (o.technologies || []).map((t) => `<span class="chip-link">${esc(t)}</span>`).join("");
+          document.getElementById("orderModalDesc").textContent = o.description || "Описание отсутствует.";
+          document.getElementById("orderModalLink").href = o.external_url;
+          document.getElementById("orderDialog").showModal();
+        } catch (err) { showToast(err.message, true); }
+        return;
+      }
+      const schedToggle = e.target.closest("[data-sched-toggle]");
+      if (schedToggle) {
+        await apiJson(`/api/scheduler/${schedToggle.dataset.schedToggle}/toggle`, { method: "PATCH" });
+        loadSettings(); return;
+      }
+      const taskDone = e.target.closest("[data-task-done]");
+      if (taskDone) {
+        await apiJson(`/api/crm/tasks/${taskDone.dataset.taskDone}`, { method: "PATCH", headers: {"Content-Type":"application/json"}, body: JSON.stringify({status:"done"}) });
+        loadCrm(); return;
+      }
+      const taskDel = e.target.closest("[data-task-del]");
+      if (taskDel) {
+        await apiJson(`/api/crm/tasks/${taskDel.dataset.taskDel}`, { method: "DELETE" });
+        loadCrm(); return;
+      }
+      const dupMerge = e.target.closest("[data-dup-merge]");
+      if (dupMerge) {
+        await apiJson(`/api/duplicates/${dupMerge.dataset.dupMerge}/merge`, { method: "POST" });
+        showToast("Компании объединены"); loadCrm(); return;
+      }
+      const dupDismiss = e.target.closest("[data-dup-dismiss]");
+      if (dupDismiss) {
+        await apiJson(`/api/duplicates/${dupDismiss.dataset.dupDismiss}/dismiss`, { method: "POST" });
+        loadCrm(); return;
+      }
+      const schedDel = e.target.closest("[data-sched-del]");
+      if (schedDel) {
+        await apiJson(`/api/scheduler/${schedDel.dataset.schedDel}`, { method: "DELETE" });
+        loadSettings(); return;
+      }
       const phoneBtn = e.target.closest("[data-copy-phone]");
       if (phoneBtn) {
         await navigator.clipboard.writeText(phoneBtn.dataset.copyPhone);
-        showToast("Телефон скопирован");
-        return;
+        showToast("Телефон скопирован"); return;
       }
-
-      const checkBtn = e.target.closest("[data-check-wa]");
-      if (checkBtn) {
+      const checkWa = e.target.closest("[data-check-wa]");
+      if (checkWa) {
         const lead = state.modalList[state.modalIndex];
-        if (!lead) return;
-        checkBtn.disabled = true;
-        checkBtn.textContent = "Проверяю...";
+        checkWa.disabled = true;
+        checkWa.textContent = "Проверяю...";
+        const waNotice = document.getElementById("modalWaNotice");
+        waNotice.textContent = "Проверяю номер через Green-API...";
+        waNotice.className = "pill";
         try {
-          const res = await apiJson(`/api/leads/${lead.id}/check-whatsapp`, { method: "POST" });
-          lead.wa_status = res.wa_status;
+          const res = await apiJson(`/api/leads/${checkWa.dataset.checkWa}/check-whatsapp`, { method: "POST" });
+          if (lead) lead.wa_status = res.wa_status;
           openLeadModal(state.modalIndex);
-          if (state.tab === "parser") loadParserLeads();
-          if (state.tab === "base") loadBaseLeads();
-          showToast(res.exists_whatsapp ? "Номер есть в WhatsApp ✓" : "Номера нет в WhatsApp", !res.exists_whatsapp);
+          showToast(res.exists_whatsapp ? "Есть в WhatsApp ✓" : "Нет в WhatsApp", !res.exists_whatsapp);
+          if (state.tab === "companies") loadCompanies();
         } catch (err) {
-          showToast(err.message || "Ошибка проверки WA", true);
-          checkBtn.disabled = false;
-          checkBtn.textContent = "Проверить WA";
+          waNotice.textContent = `Ошибка WA: ${err.message}`;
+          waNotice.className = "pill wa-no";
+          showToast(err.message, true);
+          checkWa.disabled = false;
+          checkWa.textContent = "Проверить WA";
         }
       }
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (!dialog.open) return;
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "ArrowLeft" && state.modalIndex > 0) {
-        openLeadModal(state.modalIndex - 1);
-      } else if (e.key === "ArrowRight" && state.modalIndex < state.modalList.length - 1) {
-        openLeadModal(state.modalIndex + 1);
+    document.addEventListener("change", async (e) => {
+      if (e.target.dataset.orderStatus) {
+        await apiJson(`/api/orders/${e.target.dataset.orderStatus}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: e.target.value }),
+        });
+        showToast("Статус заказа обновлён");
       }
+      if (e.target.dataset.oppStatus) {
+        await apiJson(`/api/opportunities/${e.target.dataset.oppStatus}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: e.target.value }),
+        });
+        showToast("Статус возможности обновлён");
+      }
+      if (e.target.dataset.oppDraft) {
+        await apiJson(`/api/opportunities/${e.target.dataset.oppDraft}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ outreach_draft: e.target.value }),
+        });
+        showToast("Черновик сохранён");
+      }
+    });
+
+    document.getElementById("businessSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiJson("/api/search-jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "business",
+            source_code: document.getElementById("bizSourceInput").value,
+            city: document.getElementById("cityInput").value.trim(),
+            query: document.getElementById("queryInput").value.trim(),
+            limit: Number(document.getElementById("limitInput").value) || 20,
+            include_all: document.getElementById("bizSiteFilter").value === "has_site",
+            headless: document.getElementById("headlessInput").checked,
+            require_contacts: document.getElementById("requireContactsInput").checked,
+            enrich_website: document.getElementById("enrichWebsiteInput").checked,
+            use_ai: document.getElementById("useAiInput").checked,
+            check_whatsapp: document.getElementById("checkWaInput").checked,
+          }),
+        });
+        showToast("Поиск компаний запущен");
+        pollJobs();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById("orderSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiJson("/api/search-jobs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "opportunity",
+            source_code: document.getElementById("orderSourceInput").value,
+            category: document.getElementById("orderCategoryInput").value,
+            query: document.getElementById("orderQueryInput").value.trim(),
+            feed_url: document.getElementById("orderFeedUrlInput").value.trim(),
+            limit: Number(document.getElementById("orderLimitInput").value) || 25,
+          }),
+        });
+        showToast("Поиск заказов запущен");
+        pollJobs();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById("manualOrderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiJson("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: document.getElementById("mOrderTitle").value.trim(),
+            category: document.getElementById("mOrderCat").value,
+            budget_text: document.getElementById("mOrderBudget").value.trim(),
+            external_url: document.getElementById("mOrderUrl").value.trim(),
+            contact_info: document.getElementById("mOrderContact").value.trim(),
+            description: document.getElementById("mOrderDesc").value.trim(),
+          }),
+        });
+        e.target.reset();
+        showToast("Заказ добавлен");
+        loadOrders();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById("taskCreateForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await apiJson("/api/crm/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: document.getElementById("taskTitleInput").value.trim() }),
+      });
+      document.getElementById("taskTitleInput").value = "";
+      loadCrm();
+    });
+
+    document.getElementById("scheduleForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await apiJson("/api/scheduler", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("schedName").value.trim(),
+          task_kind: document.getElementById("schedTaskKind").value,
+          kind: "opportunity",
+          source_code: document.getElementById("schedSource").value,
+          query: document.getElementById("schedQuery").value.trim(),
+          interval_minutes: Number(document.getElementById("schedInterval").value) || 360,
+        }),
+      });
+      e.target.reset();
+      showToast("Расписание создано");
+      loadSettings();
+    });
+
+    document.getElementById("retryJobBtn").addEventListener("click", async () => {
+      if (!state.latestJobId) return;
+      try {
+        await apiJson(`/api/search-jobs/${state.latestJobId}/retry`, { method: "POST" });
+        showToast("Перезапущено");
+        pollJobs();
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    document.getElementById("nichePresets").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-query]");
+      if (chip) document.getElementById("queryInput").value = chip.dataset.query;
     });
 
     document.getElementById("prevLeadBtn").addEventListener("click", () => openLeadModal(state.modalIndex - 1));
     document.getElementById("nextLeadBtn").addEventListener("click", () => openLeadModal(state.modalIndex + 1));
     document.getElementById("closeDialogBtn").addEventListener("click", () => dialog.close());
-
-    document.getElementById("nichePresets").addEventListener("click", (e) => {
-      const chip = e.target.closest("[data-query]");
-      if (chip) {
-        document.getElementById("queryInput").value = chip.dataset.query;
-      }
-    });
-
     document.getElementById("templateSelect").addEventListener("change", () => {
       const lead = state.modalList[state.modalIndex];
-      if (lead) {
-        document.getElementById("messagePreview").value = buildMessage(lead, document.getElementById("templateSelect").value);
-        syncWaLink();
-      }
+      if (lead) { document.getElementById("messagePreview").value = buildMessage(lead, document.getElementById("templateSelect").value); syncWaLink(); }
     });
-
     document.getElementById("messagePreview").addEventListener("input", syncWaLink);
-
     document.getElementById("copyMsgBtn").addEventListener("click", async () => {
       await navigator.clipboard.writeText(document.getElementById("messagePreview").value);
-      showToast("Текст скопирован");
+      showToast("Скопировано");
     });
-
     document.getElementById("markContactedBtn").addEventListener("click", () => {
       const lead = state.modalList[state.modalIndex];
       if (lead) setLeadStatus(lead, "contacted");
     });
-
+    document.getElementById("analyzeCompanyBtn").addEventListener("click", async () => {
+      const lead = state.modalList[state.modalIndex];
+      if (!lead) return;
+      try {
+        const res = await apiJson(`/api/companies/${lead.id}/analyze`, { method: "POST" });
+        showToast(`Score: ${res.score} (${res.tier}), возможностей: ${res.opportunities_created}`);
+        loadCompanies();
+      } catch (err) { showToast(err.message, true); }
+    });
+    document.getElementById("analyzeCompanyAiBtn").addEventListener("click", async () => {
+      const lead = state.modalList[state.modalIndex];
+      if (!lead) return;
+      try {
+        const res = await apiJson(`/api/companies/${lead.id}/analyze?use_ai=true`, { method: "POST" });
+        showToast(`AI-анализ: Score ${res.score} (${res.tier}), возм: ${res.opportunities_created}`);
+        loadCompanies();
+      } catch (err) { showToast(err.message, true); }
+    });
+    document.getElementById("closeOrderDialogBtn").addEventListener("click", () => document.getElementById("orderDialog").close());
+    document.getElementById("orderAnalyzeBtn").addEventListener("click", async () => {
+      if (!state.activeOrderId) return;
+      const res = await apiJson(`/api/orders/${state.activeOrderId}/analyze`, { method: "POST" });
+      document.getElementById("orderModalScore").textContent = res.explanation || `Score: ${res.score}`;
+      showToast(`Score заказа: ${res.score} (${res.tier})`);
+      loadOrders();
+    });
+    document.getElementById("markNotifsReadBtn").addEventListener("click", async () => {
+      await apiJson("/api/notifications/read-all", { method: "POST" });
+      loadStats();
+    });
+    document.getElementById("aiSettingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await apiJson("/api/settings/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ai_api_url: document.getElementById("aiUrlInput").value.trim(),
+          ai_model: document.getElementById("aiModelInput").value.trim(),
+          ai_daily_limit: Number(document.getElementById("aiLimitInput").value) || 30,
+          ai_api_key: document.getElementById("aiKeyInput").value.trim(),
+        }),
+      });
+      document.getElementById("aiKeyInput").value = "";
+      loadSettings();
+      showToast("Настройки AI сохранены");
+    });
     document.getElementById("modalStatusPills").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-status]");
-      if (!btn) return;
       const lead = state.modalList[state.modalIndex];
-      if (lead) setLeadStatus(lead, btn.dataset.status);
+      if (btn && lead) setLeadStatus(lead, btn.dataset.status);
     });
-
     document.getElementById("modalNotes").addEventListener("change", async (e) => {
       const lead = state.modalList[state.modalIndex];
       if (!lead) return;
       lead.notes = e.target.value;
-      try {
-        await apiJson(`/api/leads/${lead.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ notes: lead.notes }),
-        });
-        showToast("Заметка сохранена");
-        if (state.tab === "parser") loadParserLeads();
-        if (state.tab === "base") loadBaseLeads();
-      } catch (err) {
-        showToast(err.message || "Ошибка сохранения заметки", true);
-      }
+      await apiJson(`/api/leads/${lead.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes: lead.notes }),
+      });
+      showToast("Заметка сохранена");
     });
-
     document.getElementById("modalDeleteBtn").addEventListener("click", async () => {
       const lead = state.modalList[state.modalIndex];
       if (!lead) return;
-      const delBtn = document.getElementById("modalDeleteBtn");
-      if (!delBtn.classList.contains("confirming")) {
-        delBtn.classList.add("confirming");
-        delBtn.textContent = "Точно удалить?";
-        clearTimeout(state.deleteConfirmTimer);
-        state.deleteConfirmTimer = setTimeout(resetDeleteConfirm, 3000);
-        return;
-      }
-
-      try {
-        await apiJson(`/api/leads/${lead.id}`, { method: "DELETE" });
-        dialog.close();
-        showToast("Лид удалён");
-        if (state.tab === "parser") loadParserLeads();
-        if (state.tab === "base") loadBaseLeads();
-        loadStats();
-      } catch (err) {
-        showToast(err.message || "Не удалось удалить", true);
-      }
+      await apiJson(`/api/leads/${lead.id}`, { method: "DELETE" });
+      dialog.close();
+      showToast("Компания удалена и добавлена в чёрный список");
+      loadCompanies();
+      loadStats();
     });
 
     document.getElementById("goalInput").addEventListener("change", (e) => {
       state.dailyGoal = Math.max(1, Number(e.target.value) || 20);
       localStorage.setItem("dailyGoal", String(state.dailyGoal));
       loadStats();
-      showToast(`Цель на день: ${state.dailyGoal}`);
     });
 
-    async function pollJobs() {
-      try {
-        const data = await apiJson("/api/jobs");
-        const latest = data.jobs && data.jobs[0];
-        const banner = document.getElementById("jobBanner");
-        const startBtn = document.getElementById("startBtn");
-        const jobBar = document.getElementById("jobProgressBar");
-        if (!latest) return;
-
-        banner.classList.remove("is-error", "is-done");
-        if (latest.status === "running") {
-          banner.classList.add("active");
-          startBtn.disabled = true;
-          const total = Math.max(1, latest.found_urls || latest.target_limit || 1);
-          const pct = Math.min(100, Math.round((latest.processed / total) * 100));
-          jobBar.style.inlineSize = `${pct}%`;
-          document.getElementById("jobStatusText").textContent = `Парсинг: ${latest.city} — «${latest.query}»`;
-          document.getElementById("jobMetaText").textContent = `Ссылок: ${latest.found_urls} · Проверено: ${latest.processed} · Сохранено: ${latest.saved_leads}`;
-          if (state.tab === "parser") loadParserLeads();
-          if (!state.pollTimer) state.pollTimer = setInterval(pollJobs, 2500);
-        } else {
-          startBtn.disabled = false;
-          if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
-          if (latest.status === "error") {
-            banner.classList.add("active", "is-error");
-            jobBar.style.inlineSize = "0%";
-            document.getElementById("jobStatusText").textContent = `Ошибка: ${latest.error}`;
-            document.getElementById("jobMetaText").textContent = "";
-          } else if (latest.status === "done") {
-            banner.classList.add("active", "is-done");
-            jobBar.style.inlineSize = "100%";
-            jobBar.classList.add("complete");
-            document.getElementById("jobStatusText").textContent = `Готово: ${latest.city} — «${latest.query}»`;
-            document.getElementById("jobMetaText").textContent = `Проверено: ${latest.processed} · Сохранено: ${latest.saved_leads}`;
-          }
-          loadStats();
-          if (state.tab === "parser") loadParserLeads();
-        }
-      } catch {
-        // Silent retry on next poll if needed
-      }
-    }
-
-    document.getElementById("scrapeForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const startBtn = document.getElementById("startBtn");
-      startBtn.disabled = true;
-      try {
-        await apiJson("/api/jobs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            city: document.getElementById("cityInput").value.trim(),
-            query: document.getElementById("queryInput").value.trim(),
-            limit: Number(document.getElementById("limitInput").value) || 20,
-            headless: document.getElementById("headlessInput").checked,
-            include_all: false,
-            check_whatsapp: document.getElementById("checkWaInput").checked,
-          }),
-        });
-        showToast("Парсер запущен");
-        await pollJobs();
-      } catch (err) {
-        showToast(err.message || "Ошибка запуска", true);
-        startBtn.disabled = false;
-      }
-    });
-
-    document.getElementById("parserSiteFilter").addEventListener("change", loadParserLeads);
-    document.getElementById("parserSearch").addEventListener("input", () => {
-      clearTimeout(state._ps);
-      state._ps = setTimeout(loadParserLeads, 250);
-    });
-    document.getElementById("baseStatusFilter").addEventListener("change", loadBaseLeads);
-    document.getElementById("baseSearch").addEventListener("input", () => {
-      clearTimeout(state._bs);
-      state._bs = setTimeout(loadBaseLeads, 250);
-    });
+    ["companySiteFilter", "baseStatusFilter", "companyPriorityFilter", "companySortFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadCompanies));
+    document.getElementById("baseSearch").addEventListener("input", () => { clearTimeout(state._bs); state._bs = setTimeout(loadCompanies, 250); });
+    ["orderCatFilter", "orderStatusFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadOrders));
+    document.getElementById("orderSearchInput").addEventListener("input", () => { clearTimeout(state._os); state._os = setTimeout(loadOrders, 250); });
+    ["oppKindFilter", "oppStatusFilter", "oppServiceFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadOpportunities));
 
     async function loadWaSettings() {
       try {
@@ -1844,42 +2466,28 @@
         document.getElementById("greenUrlInput").value = data.green_api_url || "https://api.green-api.com";
         document.getElementById("greenIdInput").value = data.green_id_instance || "";
         const badge = document.getElementById("waCredsBadge");
-        if (data.green_id_instance && data.has_token) {
-          badge.textContent = "Подключено";
-          badge.classList.add("wa-yes");
-        } else {
-          badge.textContent = "Не настроено";
-          badge.classList.remove("wa-yes");
-        }
-      } catch {
-        // Ignore on initial load
-      }
+        badge.textContent = data.green_id_instance && data.has_token ? "Подключено" : "Не настроено";
+        badge.classList.toggle("wa-yes", Boolean(data.green_id_instance && data.has_token));
+      } catch { /* silent */ }
     }
 
     document.getElementById("waSettingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      try {
-        await apiJson("/api/settings/whatsapp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            green_api_url: document.getElementById("greenUrlInput").value.trim(),
-            green_id_instance: document.getElementById("greenIdInput").value.trim(),
-            green_api_token: document.getElementById("greenTokenInput").value.trim(),
-          }),
-        });
-        document.getElementById("greenTokenInput").value = "";
-        await loadWaSettings();
-        showToast("Настройки Green-API сохранены");
-      } catch (err) {
-        showToast(err.message || "Ошибка сохранения настроек", true);
-      }
+      await apiJson("/api/settings/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          green_api_url: document.getElementById("greenUrlInput").value.trim(),
+          green_id_instance: document.getElementById("greenIdInput").value.trim(),
+          green_api_token: document.getElementById("greenTokenInput").value.trim(),
+        }),
+      });
+      document.getElementById("greenTokenInput").value = "";
+      loadWaSettings();
+      showToast("Настройки Green-API сохранены");
     });
 
     loadStats();
-    loadWaSettings();
-    pollJobs();
   </script>
 </body>
-
 </html>

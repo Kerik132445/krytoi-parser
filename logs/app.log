@@ -1,0 +1,22 @@
+2026-12-05 13:09:36 | WARNING | leadgen.analysis.ai | AI endpoint returned HTTP 500: {'error': 'server error'}
+2026-12-05 13:16:46 | INFO    | leadgen.scheduler | APScheduler started
+2026-12-05 13:20:51 | WARNING | leadgen.http | Network error for https://delitlazer.ru/ (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:21:02 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://delitlazer.ru/: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:21:26 | WARNING | leadgen.http | Network error for https://salon-kleopatra.obiz.ru/ (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:21:38 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://salon-kleopatra.obiz.ru/: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:22:29 | WARNING | leadgen.http | Network error for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:22:40 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:23:20 | WARNING | leadgen.http | Network error for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:23:31 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:24:17 | WARNING | leadgen.http | Network error for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:24:28 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://app.arnica.pro/booking/booking?clckid=c0e18d9a&orgid=48752#/network: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:26:21 | WARNING | leadgen.http | Network error for https://taplink.cc/spletniiresnitcy (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:26:47 | WARNING | leadgen.http | Network error for https://svoi-33.ru/?utm_content=stroit&utm_medium=card&utm_source=yandex_maps (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:26:58 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://svoi-33.ru/?utm_content=stroit&utm_medium=card&utm_source=yandex_maps: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:32:55 | WARNING | leadgen.http | Network error for https://krasotka33.ru/ (_ssl.c:1063: The handshake operation timed out), attempt 1/2, retrying in 0.8s
+2026-12-05 13:33:06 | WARNING | leadgen.enrichment.website | Website enrichment failed for https://krasotka33.ru/: _ssl.c:1063: The handshake operation timed out
+2026-12-05 13:36:45 | WARNING | leadgen.analysis.ai | AI endpoint returned HTTP 500: {'error': 'server error'}
+2026-12-05 13:37:33 | INFO    | leadgen.scheduler | APScheduler stopped
+2026-12-05 13:37:37 | INFO    | leadgen.scheduler | APScheduler started
+2026-12-05 13:41:38 | WARNING | leadgen.analysis.ai | AI endpoint returned HTTP 500: {'error': 'server error'}
+2026-12-05 13:43:46 | WARNING | leadgen.analysis.ai | AI endpoint returned HTTP 500: {'error': 'server error'}
