@@ -1482,10 +1482,13 @@
         <div class="modal-label-row">
           <label class="modal-label" for="messagePreview">Текст первого сообщения</label>
           <select id="templateSelect" class="compact-select">
+            <option value="auto">Авто (по нише)</option>
+            <option value="beauty">Салоны красоты</option>
+            <option value="coffee">Кофейни / еда</option>
+            <option value="auto_service">Автосервисы</option>
+            <option value="medical">Медцентры / стомат.</option>
             <option value="universal">Универсальный</option>
-            <option value="food">Кофейня / еда</option>
-            <option value="service">Услуги / запись</option>
-            <option value="direct">Прямой вопрос</option>
+            <option value="direct">Короткий прямой</option>
           </select>
         </div>
         <textarea id="messagePreview"></textarea>
@@ -2007,6 +2010,17 @@
       }
     }
 
+    async function loadOutreachDraftForLead(lead, nicheOverride = "auto") {
+      try {
+        const res = await apiJson(`/api/companies/${lead.id}/outreach?niche=${encodeURIComponent(nicheOverride)}`, { method: "POST" });
+        document.getElementById("messagePreview").value = res.text;
+        syncWaLink();
+      } catch {
+        document.getElementById("messagePreview").value = buildMessage(lead, nicheOverride);
+        syncWaLink();
+      }
+    }
+
     function openLeadModal(index) {
       if (!state.modalList.length) return;
       state.modalIndex = Math.max(0, Math.min(index, state.modalList.length - 1));
@@ -2050,9 +2064,10 @@
       document.getElementById("modalContactBtns").innerHTML = btns.join("") || `<span class="muted">Контактов нет</span>`;
 
       const tpl = document.getElementById("templateSelect");
-      tpl.value = detectTemplateKind(lead);
-      document.getElementById("messagePreview").value = buildMessage(lead, tpl.value);
+      tpl.value = "auto";
+      document.getElementById("messagePreview").value = buildMessage(lead, "universal");
       syncWaLink();
+      loadOutreachDraftForLead(lead, "auto");
 
       document.getElementById("modalStatusPills").innerHTML = Object.entries(STATUS_LABELS).map(([k, l]) => `
         <button type="button" class="status-pill ${lead.lead_status === k ? "active" : ""}" data-status="${k}">${l}</button>
@@ -2381,7 +2396,9 @@
     document.getElementById("closeDialogBtn").addEventListener("click", () => dialog.close());
     document.getElementById("templateSelect").addEventListener("change", () => {
       const lead = state.modalList[state.modalIndex];
-      if (lead) { document.getElementById("messagePreview").value = buildMessage(lead, document.getElementById("templateSelect").value); syncWaLink(); }
+      if (lead) {
+        loadOutreachDraftForLead(lead, document.getElementById("templateSelect").value);
+      }
     });
     document.getElementById("messagePreview").addEventListener("input", syncWaLink);
     document.getElementById("copyMsgBtn").addEventListener("click", async () => {

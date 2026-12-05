@@ -1,9 +1,11 @@
 import json
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import Company, Opportunity, Order, Service
+from app.models.entities import AnalysisResult, Company, Opportunity, Order, Service
+from app.outreach.playbooks import compose_company_outreach
 
 
 def build_offer_variants(
@@ -38,6 +40,7 @@ def build_offer_variants(
 
 def generate_outreach_message(
     *,
+    db: Session | None = None,
     company: Company | None = None,
     order: Order | None = None,
     opportunity: Opportunity | None = None,
@@ -58,46 +61,25 @@ def generate_outreach_message(
     if company is None:
         return "Здравствуйте! Готов обсудить разработку и автоматизацию для вашего проекта."
 
-    name = (company.name or "вас").replace("*", "").strip()
-    service_code = service.code if service else "web_development"
-    domain_low = (company.domain or company.website or "").lower()
-    if "dikidi" in domain_low or "yclients" in domain_low:
-        micro_gap = f"сейчас вместо полноценного сайта стоит ссылка на сервис записи ({company.domain or 'Dikidi'}) — для постоянных клиентов норм, но для поиска и новых заявок он не совсем подходит"
-    else:
-        micro_gap = f"сейчас вместо полноценного сайта стоит мини-страница ({company.domain or 'Taplink'}) — для соцсетей норм, но для поиска и заявок он не совсем подходит"
-
-    site_gap = (
-        "вместо нормального сайта стоит стандартная заглушка Яндекса"
-        if company.has_website == "clients.site"
-        else micro_gap
-        if company.has_website == "micro_site"
-        else "своего сайта в профиле пока нет"
-        if company.has_website == "no"
-        else "на текущем сайте есть точки роста по скорости и заявкам"
-    )
-
-    if template_kind == "food":
-        return (
-            f"Добрый день! Увидел «{name}» на Яндекс.Картах — отличная карточка, но {site_gap}. "
-            "Могу собрать вам лёгкий сайт с меню и кнопкой заказа/брони, чтобы люди не уходили к конкурентам. "
-            "Скинуть пару примеров?"
+    analysis_summary = ""
+    if db is not None:
+        latest_an = db.scalar(
+            select(AnalysisResult).where(AnalysisResult.company_id == company.id).order_by(AnalysisResult.id.desc())
         )
-    if template_kind == "service" or service_code == "telegram_bots":
-        return (
-            f"Здравствуйте! Видел «{name}» на Яндекс.Картах — {site_gap}. "
-            "Делаю понятные сайты с прайсом и Telegram-ботов для онлайн-записи клиентов без лишней рутины. "
-            "Если актуально, покажу 2–3 похожих проекта."
-        )
-    if template_kind == "direct":
-        return (
-            f"Добрый день! Наткнулся на «{name}» на Яндекс.Картах — вижу, что {site_gap}. "
-            "Подскажите, рассматриваете запуск нормального сайта или автоматизации заявок?"
-        )
+        if latest_an:
+            analysis_summary = latest_an.summary
 
-    return (
-        f"Добрый день! Увидел «{name}» на Яндекс.Картах — вижу, что {site_gap}. "
-        "Занимаюсь разработкой сайтов, Telegram-ботов и интеграций под ключ для бизнеса. "
-        "Могу за пару дней собрать аккуратное решение под заявки с телефона. Интересно глянуть примеры?"
+    return compose_company_outreach(
+        name=company.name,
+        category=company.category,
+        query=company.query,
+        has_website=company.has_website,
+        website=company.website,
+        domain=company.domain,
+        rating=company.rating,
+        reviews=company.reviews,
+        analysis_summary=analysis_summary,
+        niche_override=template_kind,
     )
 
 
@@ -113,6 +95,7 @@ def prepare_outreach_package(
     service = db.get(Service, opportunity.service_id) if opportunity.service_id else None
 
     draft = generate_outreach_message(
+        db=db,
         company=company,
         order=order,
         opportunity=opportunity,

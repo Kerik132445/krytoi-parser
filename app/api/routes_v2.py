@@ -48,7 +48,8 @@ from app.models.entities import (
     SourceRecord,
     Task,
 )
-from app.outreach.generator import prepare_outreach_package
+from app.outreach.generator import generate_outreach_message, prepare_outreach_package
+from app.outreach.playbooks import detect_niche_code, list_playbooks_meta
 from app.scheduler.manager import sync_scheduler_jobs
 from app.scoring.scorer import get_scoring_weights, save_scoring_weights, score_company, score_order
 
@@ -184,6 +185,25 @@ def patch_company(company_id: int, req: LeadUpdateRequest, db: Session = Depends
         raise HTTPException(status_code=404, detail="Компания не найдена")
     db.commit()
     return {"ok": True}
+
+
+@router.get("/outreach/playbooks")
+def get_outreach_playbooks():
+    return {"playbooks": list_playbooks_meta()}
+
+
+@router.post("/companies/{company_id}/outreach")
+def build_company_outreach(
+    company_id: int,
+    niche: str = Query("auto"),
+    db: Session = Depends(get_db),
+):
+    comp = db.get(Company, company_id)
+    if not comp:
+        raise HTTPException(status_code=404, detail="Компания не найдена")
+    detected = detect_niche_code(f"{comp.category} {comp.query} {comp.name}")
+    text = generate_outreach_message(db=db, company=comp, template_kind=niche)
+    return {"text": text, "detected_niche": detected}
 
 
 @router.post("/companies/{company_id}/analyze")

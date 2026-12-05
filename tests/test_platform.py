@@ -445,3 +445,32 @@ def test_reviews_count_affects_company_score(db_session):
     sc_high = score_company(db_session, high_rev)
     assert sc_high.total_score > sc_low.total_score
     assert "145 отз." in sc_high.explanation
+
+
+def test_niche_playbooks_for_priority_verticals(db_session):
+    from app.outreach.playbooks import compose_company_outreach, detect_niche_code
+
+    assert detect_niche_code("Салон красоты Блум") == "beauty"
+    assert detect_niche_code("Кофейня Зерно") == "coffee"
+    assert detect_niche_code("Автосервис Мотор") == "auto_service"
+    assert detect_niche_code("Стоматология Дента") == "medical"
+
+    msg_beauty = compose_company_outreach(
+        name="Nail Room",
+        category="Салон красоты",
+        has_website="micro_site",
+        domain="dikidi.net",
+        rating="4.9",
+        reviews="85 оценок",
+    )
+    assert "dikidi.net" in msg_beauty
+    assert "работы мастеров" in msg_beauty
+
+    msg_coffee = compose_company_outreach(name="Кофейня Утро", category="Кофейня", has_website="no")
+    assert "меню" in msg_coffee
+
+    msg_auto = compose_company_outreach(name="СТО Гараж", category="Автосервис", has_website="no")
+    assert "вилку цен" in msg_auto
+
+    msg_med = compose_company_outreach(name="Клиника Плюс", category="Медцентр", has_website="clients.site")
+    assert "врачей" in msg_med
