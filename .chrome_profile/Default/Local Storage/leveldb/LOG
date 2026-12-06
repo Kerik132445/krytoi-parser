@@ -1,6 +1,0 @@
-2026/12/05-13:19:00.738 19c8 Reusing MANIFEST C:\Users\kerik\.gemini\antigravity\scratch\ymaps-parser\.chrome_profile\Default\Local Storage\leveldb/MANIFEST-000001
-2026/12/05-13:19:00.739 19c8 Recovering log #4
-2026/12/05-13:19:00.742 19c8 Reusing old log C:\Users\kerik\.gemini\antigravity\scratch\ymaps-parser\.chrome_profile\Default\Local Storage\leveldb/000004.log 
-2026/12/05-13:32:01.183 59ec Level-0 table #8: started
-2026/12/05-13:32:01.199 59ec Level-0 table #8: 15228 bytes OK
-2026/12/05-13:32:01.207 59ec Delete type=0 #4
