@@ -155,6 +155,7 @@ def test_analysis_scoring_and_outreach(db_session):
             "city": "Казань",
             "phone": "+7 917 000-11-22",
             "rating": "4.8",
+            "reviews": "120 оценок",
             "has_website": "no",
             "primary_url": "https://yandex.ru/maps/org/motor/555/",
         },
@@ -465,12 +466,47 @@ def test_niche_playbooks_for_priority_verticals(db_session):
     )
     assert "dikidi.net" in msg_beauty
     assert "работы мастеров" in msg_beauty
+    assert "—" not in msg_beauty
+    assert "–" not in msg_beauty
+    assert "Привет" not in msg_beauty
 
     msg_coffee = compose_company_outreach(name="Кофейня Утро", category="Кофейня", has_website="no")
     assert "меню" in msg_coffee
+    assert "—" not in msg_coffee
 
     msg_auto = compose_company_outreach(name="СТО Гараж", category="Автосервис", has_website="no")
-    assert "вилку цен" in msg_auto
+    assert "примерную цену" in msg_auto
+    assert "—" not in msg_auto
 
     msg_med = compose_company_outreach(name="Клиника Плюс", category="Медцентр", has_website="clients.site")
     assert "врачей" in msg_med
+    assert "—" not in msg_med
+
+
+def test_status_sync_between_company_and_opportunities(db_session):
+    from app.crm.service import update_company_crm, update_opportunity_crm
+
+    comp, _, _ = upsert_company_with_source(
+        db_session,
+        {
+            "name": "Салон Синхрон",
+            "category": "Салон красоты",
+            "city": "Москва",
+            "has_website": "no",
+            "primary_url": "https://yandex.ru/maps/org/sync/1111/",
+        },
+    )
+    opps = analyze_company(db_session, comp)
+    assert len(opps) >= 2
+
+    # 1. Updating opportunity status syncs company and sibling opportunities
+    update_opportunity_crm(db_session, opps[0].id, status="contacted")
+    db_session.flush()
+    assert comp.lead_status == "contacted"
+    assert opps[1].status == "contacted"
+
+    # 2. Updating company status syncs all linked opportunities
+    update_company_crm(db_session, comp.id, lead_status="replied")
+    db_session.flush()
+    assert opps[0].status == "replied"
+    assert opps[1].status == "replied"

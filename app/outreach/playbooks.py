@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 import re
 from typing import Any
 
@@ -21,9 +22,9 @@ PLAYBOOKS: dict[str, NichePlaybook] = {
             "салон", "красот", "маникюр", "педикюр", "ногт", "nail",
             "барбер", "парикмах", "бров", "ресниц", "эпиляц", "косметолог", "студи",
         ),
-        audience_pain="клиентки перед записью почти всегда ищут работы мастеров и понятный прайс, а без своего сайта часть заявок уходит конкурентам и агрегаторам",
-        offer="аккуратный сайт с портфолио работ, прайсом и записью в 2 клика",
-        cta="Скинуть пару примеров?",
+        audience_pain="девушки перед записью почти всегда хотят посмотреть работы мастеров и прайс, а без своего сайта часть заявок уходит конкурентам",
+        offer="аккуратный сайт с фото работ, прайсом и записью в пару кликов",
+        cta="Скинуть 2-3 примера?",
     ),
     "coffee": NichePlaybook(
         code="coffee",
@@ -32,9 +33,9 @@ PLAYBOOKS: dict[str, NichePlaybook] = {
             "кофе", "кофейн", "кафе", "пекар", "кондитер", "ресторан",
             "пицц", "суши", "достав", "кулинар", "бистро",
         ),
-        audience_pain="гости с телефона хотят за 5 секунд глянуть меню с ценами, фотки и кнопку предзаказа/брони, а не искать посты в соцсетях",
-        offer="лёгкий мобильный сайт-меню с кнопкой предзаказа или брони стола",
-        cta="Скинуть 2–3 примера?",
+        audience_pain="гости с телефона хотят за пару секунд посмотреть меню с ценами, фото и сразу забронировать стол или сделать предзаказ, а не листать посты в соцсетях",
+        offer="лёгкий мобильный сайт-меню с кнопкой заказа или брони",
+        cta="Показать пару примеров?",
     ),
     "auto_service": NichePlaybook(
         code="auto_service",
@@ -43,9 +44,9 @@ PLAYBOOKS: dict[str, NichePlaybook] = {
             "автосервис", "авторемонт", "шино", "детейлинг", "мойк",
             "кузов", "ремонт авто", "гараж", "тюнинг", "автомастер",
         ),
-        audience_pain="в автосервисе клиенту важно быстро понять вилку цен по своей проблеме и занять окно без долгих созвонов, а без сайта трафик из поиска забирают конкуренты",
-        offer="понятный сайт с прайсом по услугам и быстрой записью / оценкой по фото",
-        cta="Показать пару похожих проектов?",
+        audience_pain="водителям важно быстро понять примерную цену по их проблеме и занять свободное время без долгих звонков, иначе заявки забирают конкуренты из поиска",
+        offer="понятный сайт с прайсом по услугам и быстрой записью или оценкой по фото",
+        cta="Скинуть пару похожих работ?",
     ),
     "medical": NichePlaybook(
         code="medical",
@@ -54,11 +55,23 @@ PLAYBOOKS: dict[str, NichePlaybook] = {
             "мед", "клиник", "стоматолог", "дента", "врач", "здоров",
             "анализ", "диагност", "остеопат", "терап",
         ),
-        audience_pain="в медицине пациенты перед звонком почти всегда проверяют врачей, лицензии и цены на конкретные услуги, и без полноценного сайта часть первичных обращений уходит в другие клиники",
+        audience_pain="в медицине люди перед записью почти всегда проверяют врачей, лицензии и цены на услуги, и без полноценного сайта часть обращений уходит в другие клиники",
         offer="аккуратный сайт с карточками врачей, понятным прайсом и онлайн-записью",
         cta="Отправить пару примеров?",
     ),
 }
+
+
+def get_time_greeting(now: datetime | None = None) -> str:
+    """Return polite Russian greeting based on local time of day."""
+    hour = (now or datetime.now()).hour
+    if 5 <= hour < 12:
+        return "Доброе утро!"
+    if 12 <= hour < 18:
+        return "Добрый день!"
+    if 18 <= hour < 23:
+        return "Добрый вечер!"
+    return "Здравствуйте!"
 
 
 def detect_niche_code(text: str) -> str:
@@ -84,9 +97,9 @@ def _social_proof_phrase(rating: str, reviews: str) -> str:
     except ValueError:
         r_val = 0.0
     if r_val >= 4.2 and rev_cnt >= 20:
-        return f" (рейтинг {rating} и {rev_cnt} отзывов — клиенты вас явно любят)"
+        return f" (рейтинг {rating}, {rev_cnt} отзывов)"
     if rev_cnt >= 15:
-        return f" (вижу {rev_cnt} отзывов — точка живая)"
+        return f" ({rev_cnt} отзывов)"
     return ""
 
 
@@ -103,7 +116,8 @@ def compose_company_outreach(
     analysis_summary: str = "",
     niche_override: str = "auto",
 ) -> str:
-    """Compose a niche-targeted outreach draft using pain + site situation + social proof."""
+    """Compose a natural, plain-text outreach draft without em-dashes or AI-slop."""
+    greeting = get_time_greeting()
     clean_name = (name or "вас").replace("*", "").strip()
     niche_code = (
         detect_niche_code(f"{category} {query} {name}")
@@ -115,60 +129,60 @@ def compose_company_outreach(
 
     if niche_code == "direct":
         gap = (
-            f"вместо сайта стоит ссылка на {domain or 'сервис записи'}"
+            f"вместо сайта указана только ссылка на {domain or 'сервис записи'}"
             if has_website == "micro_site"
-            else "вместо сайта стоит заглушка Яндекса"
+            else "вместо сайта стоит стандартная заглушка Яндекса"
             if has_website == "clients.site"
             else "своего сайта пока нет"
         )
         return (
-            f"Добрый день! Нашёл «{clean_name}» на Яндекс.Картах — вижу, что {gap}. "
-            "Подскажите, вообще рассматриваете запуск нормального сайта под заявки или сейчас хватает карт?"
+            f"{greeting} Нашёл «{clean_name}» на Яндекс Картах, вижу, что {gap}. "
+            "Подскажите, рассматриваете запуск нормального сайта под заявки или сейчас хватает карт?"
         )
 
     pb = PLAYBOOKS.get(niche_code)
     if not pb:
         gap = (
-            f"стоит мини-страница ({domain or 'Taplink/Dikidi'})"
+            f"сейчас вместо сайта стоит мини-страница ({domain or 'Taplink/Dikidi'})"
             if has_website == "micro_site"
-            else "стоит стандартная заглушка Яндекса"
+            else "сейчас стоит стандартная заглушка Яндекса"
             if has_website == "clients.site"
             else "своего сайта в профиле пока нет"
         )
         return (
-            f"Добрый день! Увидел «{clean_name}» на Яндекс.Картах{proof}, но {gap}. "
-            "Занимаюсь разработкой быстрых сайтов и ботов для заявок без агентских накруток. Интересно глянуть пару примеров?"
+            f"{greeting} Увидел «{clean_name}» на Яндекс Картах{proof}, заметил, что {gap}. "
+            "Я делаю быстрые сайты и ботов для приёма заявок без лишних накруток. Интересно посмотреть пару примеров?"
         )
 
     if has_website == "micro_site":
         if "dikidi" in dom_low or "yclients" in dom_low:
             micro_note = (
-                f"сейчас у вас указана только ссылка на {domain or 'Dikidi'}. "
-                f"Для записи постоянных клиентов это удобно, но {pb.audience_pain}"
+                f"Заметил, что вместо сайта у вас стоит только ссылка на {domain or 'Dikidi'}. "
+                f"Для постоянных клиентов это удобно, но {pb.audience_pain}."
             )
         else:
             micro_note = (
-                f"сейчас вместо полноценного сайта стоит мини-страница ({domain or 'Taplink'}). "
-                f"Для соцсетей это норм, но {pb.audience_pain}"
+                f"Заметил, что вместо полноценного сайта стоит мини-страница ({domain or 'Taplink'}). "
+                f"Для соцсетей это нормально, но {pb.audience_pain}."
             )
-        return f"Привет! Увидел «{clean_name}» на Яндекс.Картах{proof} — {micro_note}. Могу сделать {pb.offer}. {pb.cta}"
+        return f"{greeting} Увидел «{clean_name}» на Яндекс Картах{proof}. {micro_note} Могу сделать {pb.offer}. {pb.cta}"
 
     if has_website == "clients.site":
         return (
-            f"Привет! Нашёл «{clean_name}» на Яндекс.Картах{proof} — вместо нормального сайта сейчас стоит стандартная заглушка Яндекса. "
-            f"При этом {pb.audience_pain}. Могу собрать {pb.offer}. {pb.cta}"
+            f"{greeting} Нашёл «{clean_name}» на Яндекс Картах{proof}. Вместо нормального сайта сейчас стоит стандартная заглушка Яндекса, "
+            f"хотя {pb.audience_pain}. Могу собрать {pb.offer}. {pb.cta}"
         )
 
     if has_website == "yes":
-        issue = analysis_summary or "есть точки роста по мобильной версии и скорости приёма заявок"
+        issue = (analysis_summary or "есть что улучшить по мобильной версии и приёму заявок").replace("—", "-")
         return (
-            f"Привет! Заглянул на сайт «{clean_name}»{proof} — {issue}. "
-            f"В вашей нише важно не терять мобильный трафик: могу докрутить {pb.offer}. {pb.cta}"
+            f"{greeting} Зашёл на сайт «{clean_name}»{proof}, {issue}. "
+            f"В вашей сфере важно не терять людей с телефона. Могу доделать {pb.offer}. {pb.cta}"
         )
 
     return (
-        f"Привет! Нашёл «{clean_name}» на Яндекс.Картах{proof} — своего сайта пока нет. "
-        f"А в вашей сфере {pb.audience_pain}. Могу собрать {pb.offer}. {pb.cta}"
+        f"{greeting} Нашёл «{clean_name}» на Яндекс Картах{proof}. Вижу, что своего сайта пока нет, "
+        f"а {pb.audience_pain}. Могу сделать {pb.offer}. {pb.cta}"
     )
 
 

@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import AnalysisResult, Company, Opportunity, Order, Service
-from app.outreach.playbooks import compose_company_outreach
+from app.outreach.playbooks import compose_company_outreach, get_time_greeting
 
 
 def build_offer_variants(
@@ -19,19 +19,19 @@ def build_offer_variants(
     return [
         {
             "tier": "Старт / MVP",
-            "scope": f"Базовый запуск ({srv_name}): ключевой сценарий, приём заявок, быстрая интеграция.",
-            "timeline": "3–5 дней",
+            "scope": f"Базовый запуск ({srv_name}): главная страница или бот, форма заявки, подключение мессенджеров.",
+            "timeline": "3-5 дней",
             "price_hint": f"от {int(base * 0.7):,} ₽".replace(",", " "),
         },
         {
             "tier": "Оптимальный (под ключ)",
-            "scope": f"Полное решение ({srv_name}): дизайн/логика, интеграция с CRM/Telegram, аналитика и тестирование.",
-            "timeline": "7–14 дней",
+            "scope": f"Полное решение ({srv_name}): структура под услуги, адаптив под телефон, интеграция с CRM/Telegram и тестами.",
+            "timeline": "7-14 дней",
             "price_hint": f"от {base:,} ₽".replace(",", " "),
         },
         {
             "tier": "Расширенный + поддержка",
-            "scope": "Индивидуальная архитектура, дополнительные интеграции, 1 месяц техподдержки.",
+            "scope": "Дополнительные разделы и интеграции (оплата, 1С, аналитика), плюс месяц техподдержки.",
             "timeline": "от 14 дней",
             "price_hint": f"от {int(base * 1.5):,} ₽".replace(",", " "),
         },
@@ -48,18 +48,19 @@ def generate_outreach_message(
     template_kind: str = "auto",
 ) -> str:
     """Generate personalized first-touch outreach draft (never sent automatically)."""
+    greeting = get_time_greeting()
     if order is not None:
         title = order.title.strip()
         budget_part = f" (бюджет: {order.budget_text})" if order.budget_text else ""
         return (
-            f"Здравствуйте! Откликаюсь по задаче «{title}»{budget_part}. "
-            "Занимаюсь разработкой под ключ (Python/FastAPI, боты, автоматизация, веб-сервисы). "
-            "Изучил описание — могу предложить поэтапный план реализации и оценку сроков уже сегодня. "
+            f"{greeting} Откликаюсь по задаче «{title}»{budget_part}. "
+            "Занимаюсь разработкой под ключ (Python/FastAPI, боты, автоматизация, сайты). "
+            "Изучил описание, могу сразу расписать план работ и сроки. "
             "Удобно обсудить детали здесь или в Telegram?"
         )
 
     if company is None:
-        return "Здравствуйте! Готов обсудить разработку и автоматизацию для вашего проекта."
+        return f"{greeting} Готов обсудить разработку и автоматизацию для вашего проекта."
 
     analysis_summary = ""
     if db is not None:
@@ -109,6 +110,8 @@ def prepare_outreach_package(
     opportunity.offer_variants_json = json.dumps(variants, ensure_ascii=False)
     if opportunity.status == "new":
         opportunity.status = "proposal_ready"
+        if company and company.lead_status == "new":
+            company.lead_status = "proposal_ready"
     db.flush()
 
     return {

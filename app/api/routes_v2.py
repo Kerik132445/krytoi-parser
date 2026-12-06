@@ -27,6 +27,7 @@ from app.crm.service import (
     list_opportunities,
     list_orders,
     update_company_crm,
+    update_opportunity_crm,
 )
 from app.deduplication.service import merge_companies, upsert_order_with_source
 from app.discovery.runner import create_and_start_job, retry_job
@@ -330,6 +331,9 @@ def update_order(order_id: int, req: OrderUpdateRequest, db: Session = Depends(g
                 new_status=req.status,
             )
         )
+        for opp in db.scalars(select(Opportunity).where(Opportunity.order_id == order.id)).all():
+            opp.status = req.status
+            opp.updated_at = datetime.now()
     db.commit()
     return {"ok": True}
 
@@ -366,18 +370,16 @@ def get_opportunities(
 
 @router.patch("/opportunities/{opp_id}")
 def update_opportunity(opp_id: int, req: OpportunityUpdateRequest, db: Session = Depends(get_db)):
-    opp = db.get(Opportunity, opp_id)
-    if not opp:
+    updated = update_opportunity_crm(
+        db,
+        opp_id,
+        status=req.status,
+        priority=req.priority,
+        notes=req.notes,
+        outreach_draft=req.outreach_draft,
+    )
+    if not updated:
         raise HTTPException(status_code=404, detail="Возможность не найдена")
-    if req.status is not None:
-        opp.status = req.status
-    if req.priority is not None:
-        opp.priority = req.priority
-    if req.notes is not None:
-        opp.notes = req.notes
-    if req.outreach_draft is not None:
-        opp.outreach_draft = req.outreach_draft
-    opp.updated_at = datetime.now()
     db.commit()
     return {"ok": True}
 

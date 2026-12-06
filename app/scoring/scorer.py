@@ -8,12 +8,12 @@ from sqlalchemy.orm import Session
 from app.models.entities import Company, Evidence, Opportunity, Order, Score, Setting
 
 DEFAULT_COMPANY_WEIGHTS: dict[str, int] = {
-    "confirmed_need": 30,
-    "skill_match": 15,
+    "confirmed_need": 25,
+    "skill_match": 12,
     "public_contacts": 20,
-    "evidence_strength": 15,
-    "business_activity": 10,
-    "opportunities_bonus": 10,
+    "evidence_strength": 10,
+    "business_activity": 25,
+    "opportunities_bonus": 8,
 }
 
 DEFAULT_ORDER_WEIGHTS: dict[str, int] = {
@@ -108,36 +108,44 @@ def score_company(db: Session, company: Company) -> Score:
     breakdown["evidence_strength"] = min(w["evidence_strength"], len(evs) * 5)
 
     max_act = w["business_activity"]
-    rating_share = int(round(max_act * 0.4))
+    rating_share = int(round(max_act * 0.28))
     reviews_share = max_act - rating_share
-
-    rating_pts = 0
-    try:
-        r = float(str(company.rating or "0").replace(",", "."))
-        if r >= 4.4:
-            rating_pts = rating_share
-        elif r >= 3.8:
-            rating_pts = int(round(rating_share * 0.7))
-        elif r > 0:
-            rating_pts = int(round(rating_share * 0.4))
-    except ValueError:
-        pass
 
     reviews_cnt = _parse_reviews_count(company.reviews)
     if reviews_cnt >= 100:
         reviews_pts = reviews_share
-    elif reviews_cnt >= 30:
-        reviews_pts = int(round(reviews_share * 0.75))
-    elif reviews_cnt >= 10:
-        reviews_pts = int(round(reviews_share * 0.5))
+    elif reviews_cnt >= 50:
+        reviews_pts = int(round(reviews_share * 0.85))
+    elif reviews_cnt >= 20:
+        reviews_pts = int(round(reviews_share * 0.6))
+    elif reviews_cnt >= 5:
+        reviews_pts = int(round(reviews_share * 0.35))
     elif reviews_cnt >= 1:
-        reviews_pts = max(1, int(round(reviews_share * 0.2)))
+        reviews_pts = max(1, int(round(reviews_share * 0.15)))
     else:
         reviews_pts = 0
+
+    rating_pts = 0
+    if reviews_cnt > 0:
+        try:
+            r = float(str(company.rating or "0").replace(",", "."))
+            if r >= 4.4:
+                rating_pts = rating_share
+            elif r >= 3.8:
+                rating_pts = int(round(rating_share * 0.7))
+            elif r > 0:
+                rating_pts = int(round(rating_share * 0.4))
+            # Avoid inflating score for 1-4 reviews with a lucky 5.0
+            if reviews_cnt < 5:
+                rating_pts = int(round(rating_pts * 0.5))
+        except ValueError:
+            pass
 
     breakdown["business_activity"] = min(max_act, rating_pts + reviews_pts)
     if breakdown["business_activity"] > 0:
         reasons.append(f"активность (+{breakdown['business_activity']}, {reviews_cnt} отз.)")
+    else:
+        reasons.append("нет отзывов (+0)")
 
     breakdown["opportunities_bonus"] = min(w["opportunities_bonus"], len(opps) * 5)
     if opps:

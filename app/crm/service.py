@@ -190,6 +190,77 @@ def update_company_crm(
                 new_status=lead_status,
             )
         )
+        linked_opps = db.scalars(select(Opportunity).where(Opportunity.company_id == comp.id)).all()
+        for opp in linked_opps:
+            opp.status = lead_status
+            opp.updated_at = datetime.now()
+    return True
+
+
+def update_opportunity_crm(
+    db: Session,
+    opp_id: int,
+    *,
+    status: str | None = None,
+    priority: str | None = None,
+    notes: str | None = None,
+    outreach_draft: str | None = None,
+) -> bool:
+    opp = db.get(Opportunity, opp_id)
+    if not opp:
+        return False
+    old_status = opp.status
+    if status is not None:
+        opp.status = status
+    if priority is not None:
+        opp.priority = priority
+    if notes is not None:
+        opp.notes = notes
+    if outreach_draft is not None:
+        opp.outreach_draft = outreach_draft
+    opp.updated_at = datetime.now()
+
+    if status is not None and status != old_status:
+        if opp.company_id:
+            comp = db.get(Company, opp.company_id)
+            if comp and comp.lead_status != status:
+                prev_comp_status = comp.lead_status
+                comp.lead_status = status
+                comp.updated_at = datetime.now()
+                db.add(
+                    Interaction(
+                        company_id=comp.id,
+                        opportunity_id=opp.id,
+                        channel="crm",
+                        kind="status_change",
+                        old_status=prev_comp_status,
+                        new_status=status,
+                    )
+                )
+            for sibling in db.scalars(
+                select(Opportunity).where(Opportunity.company_id == opp.company_id, Opportunity.id != opp.id)
+            ).all():
+                if sibling.status in ("new", "needs_review", "qualified", "proposal_ready") or status in (
+                    "contacted", "replied", "negotiation", "won", "rejected", "irrelevant"
+                ):
+                    sibling.status = status
+                    sibling.updated_at = datetime.now()
+        if opp.order_id:
+            order = db.get(Order, opp.order_id)
+            if order and order.status != status:
+                prev_order_status = order.status
+                order.status = status
+                order.updated_at = datetime.now()
+                db.add(
+                    Interaction(
+                        order_id=order.id,
+                        opportunity_id=opp.id,
+                        channel="crm",
+                        kind="status_change",
+                        old_status=prev_order_status,
+                        new_status=status,
+                    )
+                )
     return True
 
 
@@ -445,8 +516,21 @@ def list_opportunities(
                 "company_id": comp.id if comp else None,
                 "company_name": comp.name if comp else None,
                 "company_city": comp.city if comp else None,
+                "company_address": comp.address if comp else "",
+                "company_rating": comp.rating if comp else "",
+                "company_reviews": comp.reviews if comp else "",
+                "company_phone": comp.phone if comp else "",
+                "company_whatsapp": comp.whatsapp if comp else "",
+                "company_telegram": comp.telegram if comp else "",
+                "company_vk": comp.vk if comp else "",
+                "company_website": comp.website if comp else "",
+                "company_has_website": comp.has_website if comp else "",
+                "company_wa_status": comp.wa_status if comp else "",
+                "company_primary_url": comp.primary_url if comp else "",
                 "order_id": order.id if order else None,
                 "order_url": order.external_url if order else None,
+                "order_budget_text": order.budget_text if order else "",
+                "order_contact_info": order.contact_info if order else "",
                 "score": sc.total_score if sc else 0,
                 "tier": sc.tier if sc else "cold",
                 "score_explanation": sc.explanation if sc else "",

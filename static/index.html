@@ -1240,6 +1240,11 @@
         <select id="oppServiceFilter">
           <option value="all">Все услуги</option>
         </select>
+        <select id="oppSortFilter">
+          <option value="id_desc">Сначала свежие</option>
+          <option value="score_desc">По Lead Score</option>
+          <option value="confidence_desc">По уверенности</option>
+        </select>
       </div>
       <div class="cards-grid" id="opportunitiesGrid"></div>
     </section>
@@ -1538,6 +1543,52 @@
     </div>
   </dialog>
 
+  <!-- OPPORTUNITY DETAIL MODAL -->
+  <dialog id="oppDialog" closedby="any" aria-labelledby="oppModalTitle">
+    <div class="modal-body">
+      <div class="modal-head">
+        <div>
+          <h2 id="oppModalTitle">Возможность</h2>
+          <div class="muted" id="oppModalSub"></div>
+        </div>
+        <button type="button" id="closeOppDialogBtn" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="modal-contacts">
+        <div id="oppModalLeadInfo" style="font-weight:600;"></div>
+        <div id="oppModalLeadMeta" class="muted"></div>
+        <div class="row-btns" id="oppModalContactBtns"></div>
+      </div>
+
+      <div class="modal-section">
+        <div id="oppModalReasoning" class="muted"></div>
+        <div id="oppModalEvidences" class="evidence-list"></div>
+      </div>
+
+      <div class="modal-section">
+        <div class="modal-label-row">
+          <label class="modal-label" for="oppModalDraft">Сообщение / черновик КП</label>
+          <button type="button" class="btn-primary" id="oppModalGenBtn">Подготовить / обновить КП</button>
+        </div>
+        <textarea id="oppModalDraft" placeholder="Нажми «Подготовить КП», чтобы сгенерировать текст..."></textarea>
+        <div class="row-btns">
+          <button type="button" class="btn-ghost" id="oppModalCopyBtn">Скопировать текст</button>
+          <button type="button" class="btn-green" id="oppModalMarkContactedBtn">Отметить «Связались»</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">Варианты КП (тарифы)</span>
+        <div id="oppModalOffers" class="section-stack" style="gap:8px;"></div>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">Статус</span>
+        <div class="status-pills" id="oppModalStatusPills"></div>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1568,6 +1619,8 @@
       tab: "dashboard",
       searchMode: "business",
       leads: [],
+      opportunities: [],
+      activeOppId: null,
       modalList: [],
       modalIndex: 0,
       pollTimer: null,
@@ -1675,23 +1728,32 @@
       waEl.href = text ? `${base}?text=${encodeURIComponent(text)}` : base;
     }
 
+    function getTimeGreeting() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 12) return "Доброе утро!";
+      if (h >= 12 && h < 18) return "Добрый день!";
+      if (h >= 18 && h < 23) return "Добрый вечер!";
+      return "Здравствуйте!";
+    }
+
     function buildMessage(lead, kind) {
+      const greeting = getTimeGreeting();
       const name = (lead.name || "вас").replace(/\*/g, "").trim();
       const domainLow = String(lead.domain || lead.website || "").toLowerCase();
       const microGap = (domainLow.includes("dikidi") || domainLow.includes("yclients"))
-        ? `сейчас вместо полноценного сайта стоит ссылка на сервис записи (${lead.domain || "Dikidi"}) — для постоянников норм, но для поиска и новых заявок он не совсем подходит`
-        : `сейчас вместо полноценного сайта стоит мини-страница (${lead.domain || "Taplink"}) — для соцсетей норм, но для поиска и заявок не совсем подходит`;
+        ? `сейчас вместо сайта указана только ссылка на сервис записи (${lead.domain || "Dikidi"}), для постоянников это удобно, но новых людей с поиска и прайс так не показать`
+        : `сейчас вместо полноценного сайта стоит мини-страница (${lead.domain || "Taplink"}), для соцсетей это нормально, но для поиска и заявок она не совсем подходит`;
       const siteGap = lead.has_website === "clients.site"
         ? "вместо нормального сайта стоит стандартная заглушка Яндекса"
         : lead.has_website === "micro_site"
           ? microGap
           : lead.has_website === "no"
             ? "своего сайта в профиле пока нет"
-            : "есть точки роста по сайту и заявкам";
-      if (kind === "food") return `Добрый день! Увидел «${name}» на Яндекс.Картах — ${siteGap}. Могу собрать лёгкий сайт с меню и кнопкой заказа. Скинуть примеры?`;
-      if (kind === "service") return `Здравствуйте! Видел «${name}» на Яндекс.Картах — ${siteGap}. Делаю сайты и Telegram-ботов для записи клиентов. Покажу похожие проекты?`;
-      if (kind === "direct") return `Добрый день! Наткнулся на «${name}» на Яндекс.Картах — вижу, что ${siteGap}. Рассматриваете запуск нормального сайта или бота для заявок?`;
-      return `Добрый день! Увидел «${name}» на Яндекс.Картах — ${siteGap}. Занимаюсь разработкой сайтов, Telegram-ботов и автоматизацией под ключ. Интересно глянуть примеры?`;
+            : "на сайте есть что улучшить по мобильной версии и заявкам";
+      if (kind === "food" || kind === "coffee") return `${greeting} Увидел «${name}» на Яндекс Картах, ${siteGap}. Могу собрать лёгкий сайт-меню с кнопкой заказа или брони. Скинуть пару примеров?`;
+      if (kind === "service" || kind === "beauty") return `${greeting} Видел «${name}» на Яндекс Картах, ${siteGap}. Делаю аккуратные сайты с фото работ, прайсом и записью в пару кликов. Показать 2-3 примера?`;
+      if (kind === "direct") return `${greeting} Нашёл «${name}» на Яндекс Картах, вижу, что ${siteGap}. Подскажите, рассматриваете запуск нормального сайта под заявки или сейчас хватает карт?`;
+      return `${greeting} Увидел «${name}» на Яндекс Картах, ${siteGap}. Занимаюсь разработкой быстрых сайтов и ботов для приёма заявок без лишних накруток. Интересно посмотреть пару примеров?`;
     }
 
     async function loadStats() {
@@ -1881,15 +1943,17 @@
           kind: document.getElementById("oppKindFilter").value,
           status: document.getElementById("oppStatusFilter").value,
           service_code: srvSelect.value,
+          sort_by: document.getElementById("oppSortFilter").value,
         });
         const data = await apiJson(`/api/opportunities?${params.toString()}`);
+        state.opportunities = data.opportunities || [];
         const grid = document.getElementById("opportunitiesGrid");
-        if (!data.opportunities.length) {
+        if (!state.opportunities.length) {
           grid.innerHTML = `<div class="panel empty-state"><p class="muted">Возможностей пока нет.</p></div>`;
           return;
         }
-        grid.innerHTML = data.opportunities.map((opp) => `
-          <div class="panel" style="display:grid; gap:10px;">
+        grid.innerHTML = state.opportunities.map((opp, idx) => `
+          <div class="panel opp-card" data-opp-index="${idx}" style="display:grid; gap:10px; cursor:pointer;">
             <div class="lead-head">
               <div>
                 <div class="lead-title">${esc(opp.title)}</div>
@@ -1902,10 +1966,9 @@
             <div class="evidence-list">
               ${opp.evidences.map((e) => `<span class="chip-link">${esc(e.title)}</span>`).join("")}
             </div>
-            ${opp.outreach_draft ? `<textarea class="compact-opp-draft" data-opp-draft="${opp.id}" style="min-block-size:70px;">${esc(opp.outreach_draft)}</textarea>` : ""}
             ${(opp.offer_variants || []).length ? `<div class="evidence-list">${opp.offer_variants.map((v) => `<span class="pill">${esc(v.tier)}: ${esc(v.price_hint)}</span>`).join("")}</div>` : ""}
             <div class="lead-actions">
-              <button type="button" class="btn-ghost" data-gen-outreach="${opp.id}">Подготовить КП</button>
+              <button type="button" class="btn-ghost" data-opp-open="${idx}">Открыть карточку и КП</button>
               <select class="compact-select" data-opp-status="${opp.id}">
                 ${Object.entries(STATUS_LABELS).map(([k, l]) => `<option value="${k}" ${opp.status === k ? "selected" : ""}>${l}</option>`).join("")}
               </select>
@@ -2019,6 +2082,81 @@
         document.getElementById("messagePreview").value = buildMessage(lead, nicheOverride);
         syncWaLink();
       }
+    }
+
+    function syncOppWaLink() {
+      const waEl = document.getElementById("oppWaDirectLink");
+      if (!waEl) return;
+      const base = waEl.dataset.baseUrl;
+      const text = document.getElementById("oppModalDraft").value.trim();
+      waEl.href = text ? `${base}?text=${encodeURIComponent(text)}` : base;
+    }
+
+    function openOppModal(opp) {
+      if (!opp) return;
+      state.activeOppId = opp.id;
+      document.getElementById("oppModalTitle").textContent = opp.title;
+      document.getElementById("oppModalSub").textContent = `${opp.service_name || opp.kind} · Score ${opp.score} (${opp.tier}) · увер. ${Math.round((opp.confidence || 0.7) * 100)}%`;
+
+      if (opp.company_id) {
+        document.getElementById("oppModalLeadInfo").textContent = `${opp.company_name || "Компания"} (${opp.company_city || "город не указан"})`;
+        const siteLabel = opp.company_has_website === "micro_site"
+          ? `Мини-сайт: ${opp.company_website}`
+          : opp.company_has_website === "clients.site"
+            ? `Заглушка Яндекса: ${opp.company_website}`
+            : opp.company_has_website === "yes"
+              ? `Сайт: ${opp.company_website}`
+              : "Своего сайта нет";
+        document.getElementById("oppModalLeadMeta").textContent = `★ ${opp.company_rating || "—"} ${opp.company_reviews ? `(${opp.company_reviews})` : ""} · ${opp.company_address || "адрес не указан"} · ${siteLabel}`;
+      } else {
+        document.getElementById("oppModalLeadInfo").textContent = "Опубликованный заказ";
+        document.getElementById("oppModalLeadMeta").textContent = opp.order_budget_text ? `Бюджет: ${opp.order_budget_text}` : "Бюджет не указан";
+      }
+
+      const btns = [];
+      const waBase = getWaBaseUrl({ whatsapp: opp.company_whatsapp, phone: opp.company_phone });
+      if (waBase) {
+        const waLabel = opp.company_wa_status === "yes" ? "Написать в WhatsApp ✓" : (opp.company_wa_status === "no" ? "WhatsApp (нет в WA)" : "Написать в WhatsApp");
+        btns.push(`<a id="oppWaDirectLink" class="btn-ghost btn-green" data-base-url="${esc(waBase)}" href="${esc(waBase)}" target="_blank" rel="noopener">${waLabel}</a>`);
+      }
+      if (opp.company_telegram) btns.push(`<a class="btn-ghost" href="${esc(opp.company_telegram)}" target="_blank" rel="noopener">Написать в Telegram</a>`);
+      if (opp.company_phone) {
+        const firstPhone = opp.company_phone.split(";")[0].trim();
+        btns.push(`<button type="button" class="btn-ghost num" data-copy-phone="${esc(firstPhone)}">${esc(firstPhone)}</button>`);
+      }
+      if (opp.company_vk) btns.push(`<a class="btn-ghost" href="${esc(opp.company_vk)}" target="_blank" rel="noopener">VK</a>`);
+      if (opp.company_primary_url || opp.order_url) {
+        btns.push(`<a class="btn-ghost" href="${esc(opp.company_primary_url || opp.order_url)}" target="_blank" rel="noopener">Источник</a>`);
+      }
+      if (opp.order_contact_info) {
+        btns.push(`<button type="button" class="btn-ghost" data-copy-phone="${esc(opp.order_contact_info)}">${esc(opp.order_contact_info)}</button>`);
+      }
+      document.getElementById("oppModalContactBtns").innerHTML = btns.join("") || `<span class="muted">Контактов нет</span>`;
+
+      document.getElementById("oppModalReasoning").textContent = opp.reasoning || opp.summary || "";
+      document.getElementById("oppModalEvidences").innerHTML = (opp.evidences || []).map((e) => `<span class="chip-link">${esc(e.title)}</span>`).join("");
+      document.getElementById("oppModalDraft").value = opp.outreach_draft || "";
+      syncOppWaLink();
+
+      const offers = opp.offer_variants || [];
+      document.getElementById("oppModalOffers").innerHTML = offers.length
+        ? offers.map((v) => `
+            <div class="item-row" style="align-items:flex-start;">
+              <div style="display:grid;gap:3px;">
+                <strong>${esc(v.tier)} · ${esc(v.price_hint)} (${esc(v.timeline)})</strong>
+                <span class="muted">${esc(v.scope)}</span>
+              </div>
+              <button type="button" class="btn-ghost" data-copy-offer="${esc(`${v.tier} (${v.price_hint}, ${v.timeline}): ${v.scope}`)}">Копировать КП</button>
+            </div>
+          `).join("")
+        : `<div class="muted">Нажми «Подготовить / обновить КП», чтобы сформировать 3 варианта тарифов и текст сообщения.</div>`;
+
+      document.getElementById("oppModalStatusPills").innerHTML = Object.entries(STATUS_LABELS).map(([k, l]) => `
+        <button type="button" class="status-pill ${opp.status === k ? "active" : ""}" data-opp-modal-status="${k}">${l}</button>
+      `).join("");
+
+      const oppDlg = document.getElementById("oppDialog");
+      if (!oppDlg.open) oppDlg.showModal();
     }
 
     function openLeadModal(index) {
@@ -2168,6 +2306,36 @@
           showToast("Задача перезапущена");
           pollJobs();
         } catch (err) { showToast(err.message, true); }
+        return;
+      }
+      const oppOpen = e.target.closest("[data-opp-open]");
+      if (oppOpen) {
+        openOppModal(state.opportunities[Number(oppOpen.dataset.oppOpen)]);
+        return;
+      }
+      const oppCard = e.target.closest(".opp-card");
+      if (oppCard && !e.target.closest("select, button, a")) {
+        openOppModal(state.opportunities[Number(oppCard.dataset.oppIndex)]);
+        return;
+      }
+      const copyOffer = e.target.closest("[data-copy-offer]");
+      if (copyOffer) {
+        await navigator.clipboard.writeText(copyOffer.dataset.copyOffer);
+        showToast("Вариант КП скопирован");
+        return;
+      }
+      const oppModalStatus = e.target.closest("[data-opp-modal-status]");
+      if (oppModalStatus && state.activeOppId) {
+        const newSt = oppModalStatus.dataset.oppModalStatus;
+        await apiJson(`/api/opportunities/${state.activeOppId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newSt }),
+        });
+        const found = state.opportunities.find((o) => o.id === state.activeOppId);
+        if (found) { found.status = newSt; openOppModal(found); }
+        loadOpportunities();
+        showToast(`Статус: ${STATUS_LABELS[newSt]}`);
         return;
       }
       const genBtn = e.target.closest("[data-gen-outreach]");
@@ -2454,6 +2622,50 @@
       } catch (err) { showToast(err.message, true); }
     });
     document.getElementById("closeOrderDialogBtn").addEventListener("click", () => document.getElementById("orderDialog").close());
+    document.getElementById("closeOppDialogBtn").addEventListener("click", () => document.getElementById("oppDialog").close());
+    document.getElementById("oppModalDraft").addEventListener("input", syncOppWaLink);
+    document.getElementById("oppModalDraft").addEventListener("change", async (e) => {
+      if (!state.activeOppId) return;
+      await apiJson(`/api/opportunities/${state.activeOppId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outreach_draft: e.target.value }),
+      });
+      const found = state.opportunities.find((o) => o.id === state.activeOppId);
+      if (found) found.outreach_draft = e.target.value;
+      showToast("Черновик сохранён");
+    });
+    document.getElementById("oppModalCopyBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(document.getElementById("oppModalDraft").value);
+      showToast("Текст скопирован");
+    });
+    document.getElementById("oppModalGenBtn").addEventListener("click", async () => {
+      if (!state.activeOppId) return;
+      try {
+        const res = await apiJson(`/api/opportunities/${state.activeOppId}/outreach`, { method: "POST" });
+        const found = state.opportunities.find((o) => o.id === state.activeOppId);
+        if (found) {
+          found.outreach_draft = res.draft;
+          found.offer_variants = res.offer_variants;
+          if (found.status === "new") found.status = "proposal_ready";
+          openOppModal(found);
+        }
+        loadOpportunities();
+        showToast("КП и сообщение подготовлены!");
+      } catch (err) { showToast(err.message, true); }
+    });
+    document.getElementById("oppModalMarkContactedBtn").addEventListener("click", async () => {
+      if (!state.activeOppId) return;
+      await apiJson(`/api/opportunities/${state.activeOppId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "contacted" }),
+      });
+      const found = state.opportunities.find((o) => o.id === state.activeOppId);
+      if (found) { found.status = "contacted"; openOppModal(found); }
+      loadOpportunities();
+      showToast("Статус: Связались");
+    });
     document.getElementById("orderAnalyzeBtn").addEventListener("click", async () => {
       if (!state.activeOrderId) return;
       const res = await apiJson(`/api/orders/${state.activeOrderId}/analyze`, { method: "POST" });
@@ -2517,7 +2729,7 @@
     document.getElementById("baseSearch").addEventListener("input", () => { clearTimeout(state._bs); state._bs = setTimeout(loadCompanies, 250); });
     ["orderCatFilter", "orderStatusFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadOrders));
     document.getElementById("orderSearchInput").addEventListener("input", () => { clearTimeout(state._os); state._os = setTimeout(loadOrders, 250); });
-    ["oppKindFilter", "oppStatusFilter", "oppServiceFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadOpportunities));
+    ["oppKindFilter", "oppStatusFilter", "oppServiceFilter", "oppSortFilter"].forEach((id) => document.getElementById(id).addEventListener("change", loadOpportunities));
 
     async function loadWaSettings() {
       try {
